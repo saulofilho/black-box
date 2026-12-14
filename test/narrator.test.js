@@ -129,3 +129,36 @@ test('ancoragem: acusa arquivo ou comando que não está no bloco', async () => 
   const g = checkGrounding({ ...CARD, oQueFez: 'Editou `src/router.ts` e rodou `cargo test`.' }, p);
   assert.deepEqual(g.unsupported.sort(), ['cargo test', 'src/router.ts']);
 });
+
+test('cli engine: claude -p adapter maps structured output and errors', async () => {
+  const { cliClient, CARD_SCHEMA } = await import('../src/narrator.js');
+  const card = { oQueFez: 'a', tecnica: 'b', principio: 'c', porque: 'd', porqueFonte: 'hipotese', pergunta: 'e', conceitos: [] };
+  let seen;
+  const ok = cliClient({ run: async (bin, args, input) => {
+    seen = { bin, args, input };
+    return JSON.stringify({ is_error: false, structured_output: card, modelUsage: { 'claude-haiku-5-5': { inputTokens: 5, outputTokens: 7 } } });
+  } });
+  const r = await ok.messages.create({ model: 'claude-haiku-5-5', system: 'S', messages: [{ role: 'user', content: 'P' }],
+    output_config: { effort: 'medium', format: { type: 'json_schema', schema: CARD_SCHEMA } } });
+  assert.equal(ok.engine, 'cli');
+  assert.deepEqual(JSON.parse(r.content[0].text), card);
+  assert.equal(r.usage.output_tokens, 7);
+  assert.equal(seen.input, 'P');
+  for (const flag of ['-p', '--no-session-persistence', '--json-schema', '--system-prompt', '--tools']) assert.ok(seen.args.includes(flag), flag);
+  assert.equal(seen.args[seen.args.indexOf('--tools') + 1], '');
+
+  const out = cliClient({ run: async () => JSON.stringify({ is_error: true, result: 'Not logged in · Please run /login' }) });
+  await assert.rejects(out.messages.create({ model: 'm', system: 's', messages: [], output_config: { format: { schema: {} } } }),
+    (e) => e.code === 'cli_login');
+});
+
+test('grounding tolerates quotes, dropped flags and shortened calls, not inventions', async () => {
+  const { checkGrounding } = await import('../src/grounding.js');
+  const payload = { passos: [{ comando: 'git merge -q --ff-only FETCH_HEAD', saida: '<link rel="icon" href="x.svg">', diff: "i=t.index('>A</a>')" }] };
+  const card = (txt) => ({ oQueFez: txt, tecnica: '', principio: '', porque: '', pergunta: '' });
+  assert.ok(checkGrounding(card('rodou `git merge --ff-only FETCH_HEAD`'), payload).ok);
+  assert.ok(checkGrounding(card('trocou o `link rel="icon"`'), payload).ok);
+  assert.ok(checkGrounding(card('usou `t.index(...)`'), payload).ok);
+  assert.equal(checkGrounding(card('rodou `git rebase main`'), payload).ok, false);
+  assert.equal(checkGrounding(card('editou src/inventado.js'), payload).ok, false);
+});

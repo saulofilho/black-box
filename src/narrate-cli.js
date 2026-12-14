@@ -1,7 +1,7 @@
 // `black-box narrate`: narrates blocks from the terminal.
 
 import { analyze, LABEL } from './phases.js';
-import { blockKey, cost, loadCards, makeClient, MODEL, narrateBlock, NarratorError, spentToday, DAILY_USD } from './narrator.js';
+import { blockKey, cost, ENGINE, loadCards, makeClient, MODEL, narrateBlock, NarratorError, spentToday, DAILY_USD } from './narrator.js';
 import { checkGrounding } from './grounding.js';
 import { c } from './render.js';
 import { loadSession } from './session.js';
@@ -36,8 +36,12 @@ export async function narrate(file, opts = {}) {
     const n = jobs.length - cached;
     const usd = cost({ input_tokens: tin, output_tokens: n * OUTPUT_TOKENS });
     console.log(`\n${n} bloco(s) a narrar, ${cached} já no cache · modelo ${MODEL}`);
-    console.log(`estimativa: ~${tin} tokens de entrada, ~${n * OUTPUT_TOKENS} de saída ≈ US$ ${usd.toFixed(4)}`);
-    console.log(c.dim(`gasto hoje: US$ ${(await spentToday()).toFixed(4)} de US$ ${DAILY_USD.toFixed(2)}`));
+    if (ENGINE === 'cli') {
+      console.log(`estimativa: ~${tin} tokens de entrada, ~${n * OUTPUT_TOKENS} de saída, via claude -p (conta no limite do seu plano Claude, sem cobrança à parte)`);
+    } else {
+      console.log(`estimativa: ~${tin} tokens de entrada, ~${n * OUTPUT_TOKENS} de saída ≈ US$ ${usd.toFixed(4)} (API)`);
+      console.log(c.dim(`gasto hoje: US$ ${(await spentToday()).toFixed(4)} de US$ ${DAILY_USD.toFixed(2)}`));
+    }
     return;
   }
 
@@ -49,7 +53,7 @@ export async function narrate(file, opts = {}) {
       const r = await narrateBlock(session, j.ti, j.bi, { client, cards });
       total += r.cached ? 0 : r.usd;
       const g = checkGrounding(r.card, blockKey(session, j.ti, j.bi).payload);
-      console.log(c.bold(label) + c.dim(r.cached ? ' (cache)' : ` · US$ ${r.usd.toFixed(5)}`));
+      console.log(c.bold(label) + c.dim(r.cached ? ' (cache)' : (r.engine === 'cli' ? ' · plano Claude' : ` · US$ ${r.usd.toFixed(5)}`)));
       console.log(`  ${r.card.oQueFez}`);
       console.log(c.cyan(`  técnica: ${r.card.tecnica}`));
       console.log(c.green(`  princípio: ${r.card.principio}`));

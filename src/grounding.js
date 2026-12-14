@@ -17,11 +17,21 @@ export function mentions(card) {
 
 const norm = (s) => s.toLowerCase().replace(/\s+/g, ' ');
 
+/** Every string value in the payload, unescaped (JSON.stringify would turn " into \"). */
+function strings(v, out = []) {
+  if (typeof v === 'string') out.push(v);
+  else if (v && typeof v === 'object') for (const x of Object.values(v)) strings(x, out);
+  return out;
+}
+
+// pieces of a citation: words, paths, flags; ignores quotes and "..."
+const pieces = (s) => s.match(/[\w./-]{3,}/g)?.filter((p) => !/^\.+$/.test(p)) ?? [];
+
 /**
  * @returns {{ ok: boolean, unsupported: string[] }}
  */
 export function checkGrounding(card, payload) {
-  const hay = norm(JSON.stringify(payload));
+  const hay = norm(strings(payload).join('\n'));
   const unsupported = mentions(card).filter((m) => {
     const n = norm(m);
     if (hay.includes(n)) return false;
@@ -30,6 +40,10 @@ export function checkGrounding(card, payload) {
     if (base !== n && hay.includes(base)) return false;
     // generic terms in backticks (e.g. `async`, `null`) are concepts, not steps
     if (!/[./\s(]/.test(n) && n.length < 24) return false;
+    // a citation that drops a flag or shortens a call ("git merge --ff-only",
+    // "t.index(...)") is fine when every piece of it is in the block
+    const ps = pieces(n);
+    if (ps.length && ps.every((p) => hay.includes(p))) return false;
     return true;
   });
   return { ok: unsupported.length === 0, unsupported };

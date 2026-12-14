@@ -7,7 +7,7 @@ import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { findStep, getSession, slimStep, toPage } from './api.js';
 import { checkGrounding } from './grounding.js';
-import { blockKey, DAILY_USD, loadCards, makeClient, MODEL, narrateBlock, NarratorError, spentToday } from './narrator.js';
+import { blockKey, DAILY_USD, ENGINE, loadCards, makeClient, MODEL, narrateBlock, NarratorError, spentToday } from './narrator.js';
 import { findSession, listSessions } from './sessions.js';
 
 let client = null;
@@ -100,7 +100,7 @@ export async function handle(req, res) {
   m = path.match(/^\/api\/session\/([^/]+)\/cards$/);
   if (m) {
     const s = await getSession(await sessionFile(m[1]));
-    return send(res, 200, { model: MODEL, dailyUsd: DAILY_USD, spentToday: await spentToday(), cards: await sessionCards(s) });
+    return send(res, 200, { model: MODEL, engine: ENGINE, dailyUsd: DAILY_USD, spentToday: await spentToday(), cards: await sessionCards(s) });
   }
 
   if (path === '/api/sessions') {

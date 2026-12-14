@@ -16,7 +16,8 @@ The interface and the narrator's cards are in Brazilian Portuguese.
 ## Setup
 
 You need Node ≥ 22. Run `npm install` once. The only dependency is the
-Anthropic SDK, which only the narrator uses.
+Anthropic SDK, which only the narrator's `api` engine uses. The narrator's
+default engine needs the Claude Code command line (`claude`), signed in.
 
 ```bash
 npm install
@@ -122,16 +123,27 @@ are never sent.
 keyed by a hash of what was sent plus the prompt version and the model.
 Reviewing a session again costs nothing.
 
-**Cost:** the default model is `claude-haiku-5-5` (US$ 0.10 / 0.50 per
-million input/output tokens). A 51-step turn (18 blocks) costs about
-**US$ 0.01**. A daily limit (`BLACK_BOX_DAILY_USD`, default US$ 1) is checked
-before every call, and the day's spend shows in the session header. To use a
-different model, set `BLACK_BOX_MODEL`, for example
-`BLACK_BOX_MODEL=claude-opus-5-5`.
+**Engines:** the narrator can call Claude two ways, chosen with
+`BLACK_BOX_ENGINE`.
 
-**Credentials:** the narrator uses the Anthropic SDK's credentials. Run
-`ant auth login` (or set `ANTHROPIC_API_KEY`) before `black-box serve`.
-Without credentials, the button says what is missing and nothing is charged.
+- `cli` (default): runs `claude -p`, the Claude Code command line, so it uses
+  your Claude plan and its usage limits, with no separate bill. Install it
+  with `brew install --cask claude-code` and run `claude` once to sign in
+  with your subscription account. Each call runs with no tools, BLACK BOX's
+  own system prompt, a neutral working folder and no saved session, so
+  narrations never show up as sessions in BLACK BOX. A block takes about
+  10 seconds.
+- `api`: the Anthropic SDK, billed per token to a Claude Console account.
+  Run `ant auth login` (or set `ANTHROPIC_API_KEY`) before `black-box serve`.
+  At `claude-haiku-5-5` prices (US$ 0.10 / 0.50 per million input/output
+  tokens), a 51-step turn (18 blocks) costs about **US$ 0.01**. A daily
+  limit (`BLACK_BOX_DAILY_USD`, default US$ 1) is checked before every call,
+  and the day's spend shows in the session header.
+
+The default model is `claude-haiku-5-5` on both engines. To use another,
+set `BLACK_BOX_MODEL`, for example `BLACK_BOX_MODEL=claude-opus-5-5`. When
+something is missing (no `claude` command, not signed in, no API
+credential), the button says what to do and nothing is charged.
 
 **Grounding:** `src/grounding.js` checks that every file, path or `code`
 token a card cites appears in the block. When one does not, the card shows a

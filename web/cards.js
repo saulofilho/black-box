@@ -4,7 +4,7 @@
 
 import { h } from './lib/dom.js';
 
-const state = { sessionId: null, cards: {}, model: '', spentToday: 0, dailyUsd: 0, status: null };
+const state = { sessionId: null, cards: {}, model: '', engine: 'cli', spentToday: 0, dailyUsd: 0, status: null };
 
 export async function loadCards(sessionId) {
   state.sessionId = sessionId;
@@ -28,7 +28,9 @@ export function narratorStatus() {
   const total = Object.values(state.cards).reduce((n, e) => n + (e.usd ?? 0), 0);
   const count = Object.keys(state.cards).length;
   state.status = h('span', { class: 'narr' },
-    `narrador ${state.model} · ${count} cartões (${usd(total)}) · hoje ${usd(state.spentToday)} de ${usd(state.dailyUsd)}`);
+    state.engine === 'cli'
+      ? `narrador ${state.model} via claude -p (plano Claude) · ${count} cartões`
+      : `narrador ${state.model} via API · ${count} cartões (${usd(total)}) · hoje ${usd(state.spentToday)} de ${usd(state.dailyUsd)}`);
   return state.status;
 }
 
@@ -54,6 +56,15 @@ export function narrateButton(turnN, blockI, slot) {
   return btn;
 }
 
+function hint(err) {
+  if (err.code === 'cli_login') return h('p', { class: 'note' }, 'Entre no Claude Code uma vez: rode claude no terminal e escolha a conta com assinatura.');
+  if (err.code === 'cli_missing') return h('p', { class: 'note' }, 'Instale o Claude Code (brew install --cask claude-code) e reinicie o servidor.');
+  if (err.code === 'api_401' || /credential|api key|authentication method/i.test(err.message)) {
+    return h('p', { class: 'note' }, 'Configure uma credencial da API (ant auth login, ou ANTHROPIC_API_KEY) e reinicie o servidor.');
+  }
+  return null;
+}
+
 async function narrateInto(turnN, blockI, slot, btn) {
   btn.disabled = true;
   btn.textContent = 'narrando…';
@@ -74,9 +85,7 @@ async function narrateInto(turnN, blockI, slot, btn) {
     return true;
   } catch (err) {
     slot.replaceChildren(h('div', { class: 'card failed' }, `Não deu para narrar: ${err.message}`,
-      err.code === 'api_401' || /credential|api key|auth/i.test(err.message)
-        ? h('p', { class: 'note' }, 'Configure uma credencial da API (ant auth login, ou ANTHROPIC_API_KEY) e reinicie o servidor.')
-        : null));
+      hint(err)));
     btn.disabled = false;
     btn.textContent = 'tentar de novo';
     return err.code !== 'budget';
@@ -116,5 +125,5 @@ export function renderCard(e) {
     e.grounding && !e.grounding.ok
       ? h('p', { class: 'warn' }, `⚠ O cartão cita o que não aparece no bloco: ${e.grounding.unsupported.join(', ')}`)
       : null,
-    h('footer', {}, `${e.model} · ${usd(e.usd ?? 0)}${e.cached ? ' · do cache' : ''}`));
+    h('footer', {}, `${e.model} · ${e.engine === 'cli' ? 'plano Claude' : usd(e.usd ?? 0)}${e.cached ? ' · do cache' : ''}`));
 }

@@ -27,6 +27,7 @@ opções do narrate:
 variáveis:
   BLACK_BOX_PROJECTS   pasta dos transcripts (padrão ~/.claude/projects)
   BLACK_BOX_HOME       pasta de dados (padrão ~/.black-box)
+  BLACK_BOX_ENGINE       cli (padrão: claude -p, no plano Claude) ou api (SDK, cobrado no Console)
   BLACK_BOX_MODEL        modelo do narrador (padrão claude-haiku-5-5)
   BLACK_BOX_EFFORT       esforço do narrador (padrão medium)
   BLACK_BOX_DAILY_USD    limite de gasto por dia (padrão 1)

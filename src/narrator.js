@@ -2,7 +2,9 @@
 // payload (payload.js) and returns a card validated against CARD_SCHEMA.
 // Cards are cached by payload hash, so a block is paid for once.
 
+import { spawn } from 'node:child_process';
 import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { blockPayload, payloadHash } from './payload.js';
 import { DATA_DIR } from './sessions.js';
@@ -11,6 +13,9 @@ export const PROMPT_VERSION = 'n1';
 export const MODEL = process.env.BLACK_BOX_MODEL ?? 'claude-haiku-5-5';
 export const EFFORT = process.env.BLACK_BOX_EFFORT ?? 'medium';
 export const DAILY_USD = Number(process.env.BLACK_BOX_DAILY_USD ?? 1);
+// 'cli': the Claude Code command line (`claude -p`), on your Claude plan.
+// 'api': the Anthropic SDK, billed per token to a Console account.
+export const ENGINE = process.env.BLACK_BOX_ENGINE ?? 'cli';
 
 // USD per million tokens (input, output). Thinking is billed as output.
 const PRICES = {
@@ -189,16 +194,88 @@ export async function narrateBlock(session, ti, bi, opts) {
   }
 
   const { card, usage } = await narratePayload(payload, { ...opts, model });
-  const usd = cost(usage, model);
-  const entry = { hash, turn: ti + 1, block: bi, card, usage, model, usd, at: new Date().toISOString() };
+  const engine = opts.client.engine ?? 'api';
+  // On the CLI engine the call counts against the Claude plan, not money.
+  const usd = engine === 'cli' ? 0 : cost(usage, model);
+  const entry = { hash, turn: ti + 1, block: bi, card, usage, model, engine, usd, at: new Date().toISOString() };
   await saveCard(session.id, entry);
   await addSpend(usd);
   cards.set(hash, entry);
   return { ...entry, cached: false };
 }
 
-/** Creates the SDK client. Credentials come from the environment. */
-export async function makeClient() {
+/** Creates the client for the chosen engine (BLACK_BOX_ENGINE). */
+export async function makeClient(engine = ENGINE) {
+  if (engine === 'cli') return cliClient();
+  if (engine !== 'api') throw new NarratorError(`BLACK_BOX_ENGINE desconhecido: ${engine} (use cli ou api)`, 'config');
   const { default: Anthropic } = await import('@anthropic-ai/sdk');
-  return new Anthropic();
+  const client = new Anthropic();
+  client.engine = 'api';
+  return client;
+}
+
+/**
+ * A client with the same messages.create shape as the SDK, backed by
+ * `claude -p`. The call runs with no tools, a replaced system prompt, no
+ * saved session (so it never shows up in BLACK BOX itself) and a neutral
+ * working folder (so no project CLAUDE.md is loaded).
+ * @param {{ bin?: string, run?: Function }} [o] run is injectable for tests
+ */
+export function cliClient(o = {}) {
+  const bin = o.bin ?? process.env.BLACK_BOX_CLAUDE ?? 'claude';
+  const run = o.run ?? runCli;
+  return {
+    engine: 'cli',
+    messages: {
+      async create(params) {
+        const prompt = params.messages.map((m) => m.content).join('\n\n');
+        const args = ['-p', '--output-format', 'json', '--tools', '', '--no-session-persistence',
+          '--model', params.model, '--system-prompt', params.system,
+          '--json-schema', JSON.stringify(params.output_config.format.schema)];
+        if (params.output_config.effort) args.push('--effort', params.output_config.effort);
+        const out = await run(bin, args, prompt);
+        let d;
+        try { d = JSON.parse(out); } catch { throw new NarratorError('saída do claude -p não é JSON', 'cli'); }
+        if (d.is_error) {
+          const msg = String(d.result ?? d.terminal_reason ?? 'erro');
+          const code = /log ?in/i.test(msg) ? 'cli_login' : 'cli';
+          throw new NarratorError(`claude -p: ${msg}`, code);
+        }
+        const mu = Object.values(d.modelUsage ?? {})[0] ?? {};
+        return {
+          stop_reason: d.structured_output ? 'end_turn' : (d.stop_reason ?? 'end_turn'),
+          content: [{ type: 'text', text: d.structured_output ? JSON.stringify(d.structured_output) : String(d.result ?? '') }],
+          usage: {
+            input_tokens: mu.inputTokens ?? 0,
+            output_tokens: mu.outputTokens ?? 0,
+            cache_creation_input_tokens: mu.cacheCreationInputTokens ?? 0,
+            cache_read_input_tokens: mu.cacheReadInputTokens ?? 0,
+          },
+        };
+      },
+    },
+  };
+}
+
+function runCli(bin, args, input) {
+  return new Promise((resolve, reject) => {
+    const p = spawn(bin, args, { cwd: tmpdir(), stdio: ['pipe', 'pipe', 'pipe'] });
+    let out = '';
+    let err = '';
+    const timer = setTimeout(() => p.kill(), 180_000);
+    p.stdout.on('data', (b) => { out += b; });
+    p.stderr.on('data', (b) => { err += b; });
+    p.on('error', (e) => {
+      clearTimeout(timer);
+      reject(new NarratorError(e.code === 'ENOENT'
+        ? `comando "${bin}" não encontrado: instale o Claude Code (brew install --cask claude-code) ou use BLACK_BOX_ENGINE=api`
+        : e.message, 'cli_missing'));
+    });
+    p.on('close', (code) => {
+      clearTimeout(timer);
+      if (out.trim()) resolve(out);
+      else reject(new NarratorError(`claude -p saiu com código ${code}: ${err.trim().slice(0, 300)}`, 'cli'));
+    });
+    p.stdin.end(input);
+  });
 }

@@ -18,7 +18,7 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { checkGrounding } from '../src/grounding.js';
 import { analyze } from '../src/phases.js';
-import { blockKey, cost, loadCards, makeClient, MODEL, narrateBlock } from '../src/narrator.js';
+import { blockKey, cost, ENGINE, loadCards, makeClient, MODEL, narrateBlock } from '../src/narrator.js';
 import { loadSession } from '../src/session.js';
 import { DATA_DIR, sessionFiles } from '../src/sessions.js';
 
@@ -80,16 +80,26 @@ async function main() {
       tin += t;
       console.log(`${k.phase.padEnd(9)} ${k.id.slice(0, 8)} turno ${k.ti + 1} bloco ${k.bi + 1} · ~${t} tokens · ${k.title ?? ''}`);
     }
-    console.log(`\n${picked.length} blocos · modelo ${MODEL} · estimativa US$ ${cost({ input_tokens: tin, output_tokens: picked.length * 900 }).toFixed(4)}`);
+    console.log(`\n${picked.length} blocos · modelo ${MODEL} · ` + (ENGINE === 'cli'
+      ? `~${tin} tokens de entrada via claude -p (plano Claude)`
+      : `estimativa US$ ${cost({ input_tokens: tin, output_tokens: picked.length * 900 }).toFixed(4)} (API)`));
     return;
   }
 
   const client = await makeClient();
   const out = [];
   let usd = 0;
+  const errors = [];
   for (const [i, k] of picked.entries()) {
     const s = await load(k);
-    const r = await narrateBlock(s, k.ti, k.bi, { client, cards: await loadCards(s.id) });
+    let r;
+    try {
+      r = await narrateBlock(s, k.ti, k.bi, { client, cards: await loadCards(s.id) });
+    } catch (e) {
+      errors.push(`${k.id.slice(0, 8)} t${k.ti + 1} b${k.bi + 1}: ${e.message}`);
+      if (['cli_login', 'cli_missing', 'budget'].includes(e.code)) throw e;
+      continue;
+    }
     usd += r.cached ? 0 : r.usd;
     const { payload } = blockKey(s, k.ti, k.bi);
     out.push({
@@ -105,7 +115,9 @@ async function main() {
   await mkdir(dir, { recursive: true });
   await writeFile(join(dir, 'review.json'), JSON.stringify(out, null, 2));
   await writeFile(join(dir, 'review.md'), reviewSheet(out));
-  console.log(`\ncusto: US$ ${usd.toFixed(4)} · folha de revisão: ${join(dir, 'review.md')}`);
+  console.log(`\n${out.length} cartões · ` + (ENGINE === 'cli' ? 'via claude -p (plano Claude)' : `custo: US$ ${usd.toFixed(4)}`)
+    + ` · folha de revisão: ${join(dir, 'review.md')}`);
+  for (const e of errors) console.log('falhou: ' + e);
   console.log('Preencha "rubric" em review.json e rode: node scripts/eval-narrator.js --score ' + dir);
 }
 
