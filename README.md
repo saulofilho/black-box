@@ -1,106 +1,28 @@
 # BLACK BOX
 
-Abre a caixa-preta (black box) do agente. Lê os transcripts do Claude Code e mostra o
-trabalho como um engenheiro veria: em que fase o agente estava, o que leu antes
-de mexer, onde quebrou e como consertou, o que delegou a subagentes.
+Opens the agent's black box. BLACK BOX reads Claude Code transcripts and shows
+the work the way an engineer would see it: which phase the agent was in, what
+it read before changing anything, where things broke and how they got fixed,
+and what it handed off to subagents.
 
-O plano completo está em [PLAN.md](PLAN.md). **Estado: Fases 0 e 1 prontas;
-Fase 2 (narrador) construída, com a avaliação esperando a primeira rodada
-real.** O leitor, a linha do tempo e o replay não usam IA: tudo o que mostram
-vem direto do transcript. O narrador é a única parte que chama o Claude, e só
-quando você pede.
+The full plan is in [PLAN.md](PLAN.md) (in Portuguese). **Status: phases 0 and
+1 are done. Phase 2 (the narrator) is built, and its evaluation is waiting for
+its first real run.** The parser, the timeline and the replay use no AI:
+everything they show comes straight from the transcript. The narrator is the
+only part that calls Claude, and only when you ask it to.
 
-## Replay no navegador
+The interface and the narrator's cards are in Brazilian Portuguese.
 
-```bash
-node bin/black-box.js serve
-```
+## Setup
 
-Abra <http://localhost:9043>. O servidor só escuta em `127.0.0.1`.
-
-- **Lista:** todas as sessões, com uma mini barra das fases, turnos, passos,
-  tempo ativo e episódios de debug. O filtro busca por título, projeto ou id.
-- **Sessão:** um turno por seção, com os turnos na barra lateral.
-  - **Pista (track):** a gravação do turno no tempo. Cada passo é um segmento
-    colorido pela fase. Pausas longas (você respondendo, um build demorado)
-    são comprimidas e marcadas com `⋯`. A faixa vermelha embaixo marca o
-    debug. Cada subagente ganha uma pista própria abaixo da principal, e isso
-    mostra o fan-out em paralelo. Passar o mouse num segmento destaca o passo,
-    e clicar abre o passo.
-  - **Fluxo:** os blocos de fase na ordem em que aconteceram, intercalados com
-    o que o agente escreveu entre eles. Trechos com decisão ("em vez de",
-    "optei"…) ficam destacados. O cartão de debug traz o sintoma e se o
-    episódio foi resolvido.
-  - **Passo aberto:** Edit vira um diff com as linhas iguais dobradas, Write
-    mostra o arquivo novo, Bash mostra o comando e a saída (vermelha quando
-    falhou), e um subagente mostra as instruções, os passos dele e o relatório
-    final. Campos longos são cortados, e "ver completo" busca o passo inteiro.
-
-## Narrador (Fase 2)
-
-O narrador lê **um bloco** e escreve um cartão: o que o bloco fez, a técnica,
-o princípio, o porquê (marcado como "dito pelo agente" ou "hipótese"), uma
-pergunta para você pensar e de 1 a 4 conceitos com definição.
+You need Node ≥ 22. Run `npm install` once. The only dependency is the
+Anthropic SDK, which only the narrator uses.
 
 ```bash
-node bin/black-box.js narrate 9f2137a3 --turn 4 --dry-run
+npm install
 ```
 
-```bash
-node bin/black-box.js narrate 9f2137a3 --turn 4
-```
-
-Na página, cada bloco tem um botão **narrar**, e cada turno tem **narrar
-turno**. Nada é chamado sem um clique.
-
-**O que o modelo recebe:** só o que o parser já extraiu do bloco: o pedido, a
-fase, o que o agente escreveu antes e durante o bloco, e os passos (arquivos,
-comandos, diffs cortados, saídas cortadas). Ele nunca lê o transcript cru,
-então só pode explicar passos que existiram. Antes do envio, tudo passa pelo
-filtro de `src/redact.js`: pasta home e nome de usuário viram `dev`, e-mails
-viram `dev@example.com`, chaves conhecidas e linhas `TOKEN=…`/`SECRET=…` viram
-`[segredo]`. O conteúdo de `.env`, chaves `.pem`, `credentials.json` e
-parecidos nunca é enviado.
-
-**Cache:** cada cartão fica em `~/.black-box/narrations/<sessão>.jsonl`, pelo
-hash do que foi enviado (mais a versão do prompt e o modelo). Rever uma sessão
-não custa nada.
-
-**Custo:** o padrão é `claude-haiku-5-5` (US$ 0,10 / 0,50 por milhão de tokens
-de entrada/saída). Um turno de 51 passos (18 blocos) sai por cerca de
-**US$ 0,01**. Há um limite diário (`BLACK_BOX_DAILY_USD`, padrão US$ 1) que o
-servidor confere antes de cada chamada, e o gasto do dia aparece no cabeçalho
-da sessão. Para usar outro modelo: `BLACK_BOX_MODEL=claude-opus-5-5`.
-
-**Credencial:** a do SDK da Anthropic. Rode `ant auth login` (ou defina
-`ANTHROPIC_API_KEY`) antes de `black-box serve`. Sem credencial, o botão
-explica o que falta e não cobra nada.
-
-**Ancoragem:** `src/grounding.js` confere se cada arquivo, caminho ou
-`código` citado no cartão aparece no bloco. Quando não aparece, o cartão
-mostra um aviso.
-
-**Avaliação:** `scripts/eval-narrator.js` sorteia 20 blocos reais das suas
-sessões (com cotas por fase, no máximo 3 por sessão), narra os blocos e grava
-uma folha de revisão em `~/.black-box/eval/<data>/`, fora do repositório.
-Você marca *correto*, *útil* e *inventou* em cada cartão, e `--score` mostra
-o resultado. A meta do PLAN é ≥ 17/20 corretos e 0 passos inventados.
-
-```bash
-node scripts/eval-narrator.js --dry-run
-```
-
-A segurança do servidor: o `POST` que narra exige um cabeçalho próprio. Assim
-uma página de outro site não consegue gastar em seu nome, porque o navegador
-faria um preflight que o servidor nunca responde.
-
-A API usada pela página (`/api/sessions`, `/api/session/<id>`,
-`/api/session/<id>/step/<passo>`) devolve JSON e aceita só ids de sessão, nunca
-caminhos de arquivo.
-
-## Uso
-
-Requer Node ≥ 22, sem dependências.
+## Command line
 
 ```bash
 node bin/black-box.js sessions --limit 15
@@ -114,16 +36,16 @@ node bin/black-box.js show 9f2137a3
 node bin/black-box.js show 9f2137a3 --turn 4 --steps
 ```
 
-- `sessions`: lista as sessões de `~/.claude/projects`, das mais novas para as
-  mais antigas, com projeto, turnos, passos e título. Um índice leve em
-  `~/.black-box/index.json` evita reler arquivos que não mudaram.
-- `show <id>`: mostra a linha do tempo da sessão. O id pode ser só o começo
-  (8 letras bastam) ou o caminho de um `.jsonl`.
-  - `--steps`: um passo por linha, com a hora.
-  - `--turn N`: só o turno N.
-  - `--json`: a sessão analisada em JSON (base da Fase 1).
+- `sessions` lists the sessions in `~/.claude/projects`, newest first, with
+  project, turns, steps and title. A small index in `~/.black-box/index.json`
+  avoids re-reading files that have not changed.
+- `show <id>` prints a session's timeline. The id can be just its start
+  (8 characters are enough) or the path to a `.jsonl` file.
+  - `--steps`: one step per line, with its time.
+  - `--turn N`: only turn N.
+  - `--json`: the analyzed session as JSON.
 
-Exemplo (fixture `debug`, um turno real anonimizado):
+Example (the `debug` fixture, a real turn, anonymized):
 
 ```
 Turno 1 "Começar Fase 0" · 51 passos · 9m50s
@@ -138,85 +60,179 @@ Turno 1 "Começar Fase 0" · 51 passos · 9m50s
   ⚑ debug: ✖ theme A loads with WebGPU and no errors → resolvido em 2 passos
 ```
 
-## Como funciona
+## Replay in the browser
 
-```
-~/.claude/projects/<projeto>/<sessão>.jsonl      → src/read.js     (streaming, ignora tipos internos)
-            └─ <sessão>/subagents/agent-*.jsonl   → src/session.js  (turnos, passos, resultados, subagentes)
-                                                  → src/phases.js   (tipo de cada passo, fases, debug)
-                                                  → src/render.js   (terminal)
-                                                  → src/api.js + src/server.js → web/ (replay)
+```bash
+node bin/black-box.js serve
 ```
 
-**Turno:** começa num pedido digitado por você. Lembretes do sistema,
-notificações de tarefa, comandos `/`, `!shell` e resumos de compactação não
-abrem turno.
+Open <http://localhost:9043>. The server listens on `127.0.0.1` only.
 
-**Tipo de cada passo** (heurística, sem IA):
+- **List:** every session, with a small bar of its phases, plus turns, steps,
+  active time and debug episodes. The filter searches titles, projects and
+  ids.
+- **Session:** one section per turn, with the turns listed in the sidebar.
+  - **Track:** the turn's recording over time. Each step is a segment colored
+    by its phase. Long pauses (you replying, a slow build) are squeezed and
+    marked with `⋯`. A red band underneath marks debugging. Each subagent gets
+    its own lane under the main one, which shows parallel fan-out. Hovering a
+    segment highlights its step, and clicking it opens the step.
+  - **Flow:** the phase blocks in the order they happened, interleaved with
+    what the agent wrote between them. Passages with a decision ("instead
+    of", "I chose"…) are highlighted. The debug card shows the symptom and
+    whether the episode was resolved.
+  - **Open step:** an Edit becomes a diff with unchanged lines folded, a Write
+    shows the new file, Bash shows the command and its output (red when it
+    failed), and a subagent shows its instructions, its steps and its final
+    report. Long fields are cut, and "ver completo" loads the whole step.
 
-| Tipo | Exemplos |
+The page's API (`/api/sessions`, `/api/session/<id>`,
+`/api/session/<id>/step/<step>`, `/api/session/<id>/cards`) returns JSON and
+accepts only session ids, never file paths.
+
+## Narrator (phase 2)
+
+The narrator reads **one block** and writes a card: what the block did, the
+technique, the principle, the why (marked as either "said by the agent" or
+"hypothesis"), a question for you to think about, and 1 to 4 concepts with
+definitions.
+
+```bash
+node bin/black-box.js narrate 9f2137a3 --turn 4 --dry-run
+```
+
+```bash
+node bin/black-box.js narrate 9f2137a3 --turn 4
+```
+
+On the page, each block has a **narrar** (narrate) button and each turn has
+**narrar turno**. Nothing is called without a click.
+
+**What the model receives:** only what the parser already extracted from the
+block: the request, the phase, what the agent wrote before and during the
+block, and the steps (files, commands, cut diffs, cut outputs). It never
+reads the raw transcript, so it can only explain steps that actually
+happened. Before anything is sent, it goes through `src/redact.js`: the home
+folder and user name become `dev`, e-mails become `dev@example.com`, and
+known key formats and `TOKEN=…`/`SECRET=…` lines become `[segredo]`. The
+contents of `.env` files, `.pem` keys, `credentials.json` and similar files
+are never sent.
+
+**Cache:** each card is stored in `~/.black-box/narrations/<session>.jsonl`,
+keyed by a hash of what was sent plus the prompt version and the model.
+Reviewing a session again costs nothing.
+
+**Cost:** the default model is `claude-haiku-5-5` (US$ 0.10 / 0.50 per
+million input/output tokens). A 51-step turn (18 blocks) costs about
+**US$ 0.01**. A daily limit (`BLACK_BOX_DAILY_USD`, default US$ 1) is checked
+before every call, and the day's spend shows in the session header. To use a
+different model, set `BLACK_BOX_MODEL`, for example
+`BLACK_BOX_MODEL=claude-opus-5-5`.
+
+**Credentials:** the narrator uses the Anthropic SDK's credentials. Run
+`ant auth login` (or set `ANTHROPIC_API_KEY`) before `black-box serve`.
+Without credentials, the button says what is missing and nothing is charged.
+
+**Grounding:** `src/grounding.js` checks that every file, path or `code`
+token a card cites appears in the block. When one does not, the card shows a
+warning.
+
+**Evaluation:** `scripts/eval-narrator.js` picks 20 real blocks from your
+sessions (with a quota per phase and at most 3 per session), narrates them
+and writes a review sheet to `~/.black-box/eval/<date>/`, outside the
+repository. You mark each card *correct*, *useful* and *invented*, and
+`--score` reports the result. The PLAN's goal is at least 17/20 correct and
+0 invented steps.
+
+```bash
+node scripts/eval-narrator.js --dry-run
+```
+
+**Server security:** the `POST` that narrates requires a custom header. That
+way a page on another site cannot spend money on your behalf: the browser
+would send a preflight request, and the server never answers it.
+
+## How it works
+
+```
+~/.claude/projects/<project>/<session>.jsonl    → src/read.js     (streaming, skips internal record types)
+            └─ <session>/subagents/agent-*.jsonl → src/session.js  (turns, steps, results, subagents)
+                                                 → src/phases.js   (kind of each step, phases, debug)
+                                                 → src/render.js   (terminal)
+                                                 → src/api.js + src/server.js → web/ (replay)
+                                                 → src/payload.js + src/narrator.js (cards)
+```
+
+**Turn:** starts with a request you typed. System reminders, task
+notifications, `/` commands, `!shell` commands and compaction summaries do
+not start a turn.
+
+**Kind of each step** (a heuristic, no AI):
+
+| Kind | Examples |
 |---|---|
-| Explorar | Read, Grep, Glob, WebFetch, `ls`/`cat`/`grep`/`git log`, página externa no navegador |
-| Planejar | lista de tarefas nova, plan mode, pergunta ao usuário |
-| Implementar | Edit, Write, `mv`/`mkdir`/`sed -i`, redirecionar para arquivo, `git commit`/`push`, script que grava arquivo |
-| Verificar | `npm test`/`build`, `node --test`, `make`, `pytest`, `curl localhost`, preview no navegador |
-| Delegar | Agent/Task, outra sessão |
-| Meta | ToolSearch, Skill, avançar um item da lista, gravar memória (fica fora dos blocos) |
+| Explore | Read, Grep, Glob, WebFetch, `ls`/`cat`/`grep`/`git log`, an external page in the browser |
+| Plan | a new task list, plan mode, a question to the user |
+| Implement | Edit, Write, `mv`/`mkdir`/`sed -i`, redirecting into a file, `git commit`/`push`, a script that writes files |
+| Verify | `npm test`/`build`, `node --test`, `make`, `pytest`, `curl localhost`, a browser preview |
+| Delegate | Agent/Task, another session |
+| Meta | ToolSearch, Skill, ticking off a task item, writing memory (left out of blocks) |
 
-**Debug:** abre quando um comando de teste ou build falha (código de saída ≠ 0,
-`not ok`, `✖`, `N failing`). Tudo o que vem depois é debug até um teste ou build
-passar de novo, e aí o episódio está resolvido. Erros de ferramenta (aba
-carregando, timeout do navegador) são atrito, não bug, e não abrem debug. O
-sintoma é a linha da saída que melhor diz o que quebrou.
+**Debug:** an episode opens when a test or build command fails (exit code
+≠ 0, `not ok`, `✖`, `N failing`). Everything after that counts as debugging
+until a test or build passes again, which resolves the episode. Tool errors
+(a tab still loading, a browser timeout) are friction, not bugs, and do not
+open an episode. The symptom is the output line that best says what broke.
 
-**Bloco:** passos seguidos da mesma fase, no máximo 12. É a unidade que a
-Fase 2 vai mandar para o narrador.
+**Block:** consecutive steps of the same phase, at most 12. It is the unit
+the narrator explains.
 
-**Tempo:** cada passo conta do fim do passo anterior até o seu fim, o que
-inclui o tempo que o modelo pensou. Intervalos acima de 10 minutos são
-ociosidade e entram como 10 minutos. Por isso o cabeçalho mostra "ativos", não
-o intervalo de relógio.
+**Time:** each step counts from the end of the previous step to its own end,
+which includes the time the model spent thinking. Gaps longer than 10 minutes
+are idle time and count as 10 minutes. That is why the header shows "ativos"
+(active) time and not wall-clock time.
 
-## Testes
+## Tests
 
 ```bash
 npm test
 ```
 
-- `test/phases.test.js`: classificação de comandos e ferramentas, falhas e
-  sintomas.
-- `test/session.test.js`: um transcript escrito à mão com exploração, edição,
-  teste quebrado, conserto e teste passando; também linhas quebradas e tipos
-  desconhecidos.
-- `test/web.test.js`: diff de linhas, eixo de tempo com pausas comprimidas e
-  formato da página.
-- `test/narrator.test.js`: payload, redação, schema do cartão, recusa e
-  corte, cache, limite diário e ancoragem, tudo com um cliente falso (sem
-  rede e sem custo).
-- `test/fixtures.test.js`: três sessões reais, cortadas e anonimizadas:
-  `exploracao` (lê 9+ coisas antes de mexer), `debug` (teste de GPU falha e
-  volta a passar) e `subagentes` (três Explore em paralelo). Também confere que
-  não há dados pessoais nas fixtures.
+- `test/phases.test.js`: how commands and tools are classified, failures and
+  symptoms.
+- `test/session.test.js`: a hand-written transcript with exploring, an edit,
+  a broken test, a fix and a passing test; also malformed lines and unknown
+  record types.
+- `test/web.test.js`: the line diff, the time axis with squeezed pauses, and
+  the page's data shape.
+- `test/narrator.test.js`: payload, redaction, the card schema, refusals and
+  cut-off replies, the cache, the daily limit and grounding, all with a fake
+  client (no network, no cost).
+- `test/fixtures.test.js`: three real sessions, cut and anonymized:
+  `exploracao` (reads 9+ things before changing anything), `debug` (a GPU
+  test fails and passes again) and `subagentes` (three Explore subagents in
+  parallel). It also checks that the fixtures hold no personal data.
 
-Para criar uma fixture nova a partir de uma sessão sua:
+To make a new fixture from one of your sessions:
 
 ```bash
-node scripts/make-fixture.js <id> <nome> --turns 3
+node scripts/make-fixture.js <id> <name> --turns 3
 ```
 
-O script mantém só os registros de usuário e assistente, troca a pasta home e o
-nome de usuário por `dev`, e-mails por `dev@example.com` e formatos de chave
-conhecidos por `[segredo]`. Também esvazia imagens e raciocínio e corta textos
-longos. **Confira o resultado antes de publicar**: código-fonte e saídas de
-comando continuam lá.
+The script keeps only user and assistant records, and it replaces the home
+folder and user name with `dev`, e-mails with `dev@example.com` and known key
+formats with `[segredo]`. It also empties images and reasoning and cuts long
+text. **Check the result before publishing it:** source code and command
+output are still in it.
 
-## Formato dos transcripts
+## Transcript format
 
-Não é documentado e muda entre versões do Claude Code. O leitor usa só
-`user`, `assistant`, `custom-title` e `agent-name`, e ignora todo o resto
-(`api-request*`, `data-flow-records`, `file-history-*`, `cost-state`…). Linhas
-quebradas são contadas e ignoradas. Os subagentes são ligados ao passo que os
-criou pelo `toolUseId` do `agent-*.meta.json`.
+The format is undocumented and changes between Claude Code versions. The
+reader uses only `user`, `assistant`, `custom-title` and `agent-name` records
+and ignores everything else (`api-request*`, `data-flow-records`,
+`file-history-*`, `cost-state`…). Malformed lines are counted and skipped.
+Subagents are linked to the step that started them through the `toolUseId`
+in `agent-*.meta.json`.
 
-Verificado em 2026-12-14 com 74 sessões reais (17.709 passos): nenhuma falhou
-na leitura.
+Checked on 2026-12-14 against 74 real sessions (17,709 steps): every one was
+read without errors.
