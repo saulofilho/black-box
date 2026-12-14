@@ -6,7 +6,36 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { findStep, getSession, slimStep, toPage } from './api.js';
+import { checkGrounding } from './grounding.js';
+import { blockKey, DAILY_USD, loadCards, makeClient, MODEL, narrateBlock, NarratorError, spentToday } from './narrator.js';
 import { findSession, listSessions } from './sessions.js';
+
+let client = null;
+async function getClient() {
+  client ??= await makeClient();
+  return client;
+}
+
+async function readJson(req, max = 10_000) {
+  let body = '';
+  for await (const chunk of req) {
+    body += chunk;
+    if (body.length > max) throw Object.assign(new Error('corpo grande demais'), { status: 413 });
+  }
+  try { return JSON.parse(body || '{}'); } catch { throw Object.assign(new Error('JSON inválido'), { status: 400 }); }
+}
+
+/** Cached cards of a session, keyed by "turn:block" for the page. */
+async function sessionCards(s) {
+  const cards = await loadCards(s.id);
+  const out = {};
+  s.turns.forEach((t, ti) => t.blocks.forEach((_, bi) => {
+    const { payload, hash } = blockKey(s, ti, bi);
+    const e = cards.get(hash);
+    if (e) out[`${ti + 1}:${bi}`] = { ...e, grounding: checkGrounding(e.card, payload) };
+  }));
+  return out;
+}
 
 const WEB = new URL('../web/', import.meta.url).pathname;
 const TYPES = {
@@ -46,14 +75,40 @@ async function sessionFile(id) {
 export async function handle(req, res) {
   const url = new URL(req.url, 'http://localhost');
   const path = url.pathname;
-  if (req.method !== 'GET') return send(res, 405, { error: 'só GET' });
+  let m = path.match(/^\/api\/session\/([^/]+)\/narrate$/);
+  if (m && req.method === 'POST') {
+    // A custom header makes browsers on other sites preflight the request,
+    // which this server never answers: only this page can spend money.
+    if (req.headers['x-black-box'] !== '1') return send(res, 403, { error: 'cabeçalho ausente' });
+    const { turn, block } = await readJson(req);
+    const s = await getSession(await sessionFile(m[1]));
+    const ti = Number(turn) - 1;
+    const bi = Number(block);
+    if (!s.turns[ti]?.blocks[bi]) return send(res, 404, { error: 'bloco não encontrado' });
+    try {
+      const r = await narrateBlock(s, ti, bi, { client: await getClient() });
+      const { payload } = blockKey(s, ti, bi);
+      return send(res, 200, { ...r, grounding: checkGrounding(r.card, payload), spentToday: await spentToday() });
+    } catch (err) {
+      const code = err instanceof NarratorError ? err.code : (err.status ? `api_${err.status}` : 'erro');
+      const status = code === 'budget' ? 429 : 502;
+      return send(res, status, { error: err.message, code });
+    }
+  }
+  if (req.method !== 'GET') return send(res, 405, { error: 'método não permitido' });
+
+  m = path.match(/^\/api\/session\/([^/]+)\/cards$/);
+  if (m) {
+    const s = await getSession(await sessionFile(m[1]));
+    return send(res, 200, { model: MODEL, dailyUsd: DAILY_USD, spentToday: await spentToday(), cards: await sessionCards(s) });
+  }
 
   if (path === '/api/sessions') {
     const limit = Math.min(Number(url.searchParams.get('limit') ?? 200), 2000);
     const list = await listSessions({ limit, project: url.searchParams.get('project') ?? undefined });
     return send(res, 200, list.map(({ file, key, ...rest }) => rest));
   }
-  let m = path.match(/^\/api\/session\/([^/]+)$/);
+  m = path.match(/^\/api\/session\/([^/]+)$/);
   if (m) return send(res, 200, toPage(await getSession(await sessionFile(m[1]))));
   m = path.match(/^\/api\/session\/([^/]+)\/step\/([\w-]+)$/);
   if (m) {

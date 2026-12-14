@@ -4,10 +4,11 @@ Abre a caixa-preta (black box) do agente. Lê os transcripts do Claude Code e mo
 trabalho como um engenheiro veria: em que fase o agente estava, o que leu antes
 de mexer, onde quebrou e como consertou, o que delegou a subagentes.
 
-O plano completo está em [PLAN.md](PLAN.md). **Estado: Fases 0 e 1 prontas.**
-Já existem o leitor de transcripts, a linha do tempo no terminal e o replay no
-navegador. Ainda não há narração por IA: tudo o que aparece aqui vem direto do
-transcript.
+O plano completo está em [PLAN.md](PLAN.md). **Estado: Fases 0 e 1 prontas;
+Fase 2 (narrador) construída, com a avaliação esperando a primeira rodada
+real.** O leitor, a linha do tempo e o replay não usam IA: tudo o que mostram
+vem direto do transcript. O narrador é a única parte que chama o Claude, e só
+quando você pede.
 
 ## Replay no navegador
 
@@ -34,6 +35,64 @@ Abra <http://localhost:9043>. O servidor só escuta em `127.0.0.1`.
     mostra o arquivo novo, Bash mostra o comando e a saída (vermelha quando
     falhou), e um subagente mostra as instruções, os passos dele e o relatório
     final. Campos longos são cortados, e "ver completo" busca o passo inteiro.
+
+## Narrador (Fase 2)
+
+O narrador lê **um bloco** e escreve um cartão: o que o bloco fez, a técnica,
+o princípio, o porquê (marcado como "dito pelo agente" ou "hipótese"), uma
+pergunta para você pensar e de 1 a 4 conceitos com definição.
+
+```bash
+node bin/black-box.js narrate 9f2137a3 --turn 4 --dry-run
+```
+
+```bash
+node bin/black-box.js narrate 9f2137a3 --turn 4
+```
+
+Na página, cada bloco tem um botão **narrar**, e cada turno tem **narrar
+turno**. Nada é chamado sem um clique.
+
+**O que o modelo recebe:** só o que o parser já extraiu do bloco: o pedido, a
+fase, o que o agente escreveu antes e durante o bloco, e os passos (arquivos,
+comandos, diffs cortados, saídas cortadas). Ele nunca lê o transcript cru,
+então só pode explicar passos que existiram. Antes do envio, tudo passa pelo
+filtro de `src/redact.js`: pasta home e nome de usuário viram `dev`, e-mails
+viram `dev@example.com`, chaves conhecidas e linhas `TOKEN=…`/`SECRET=…` viram
+`[segredo]`. O conteúdo de `.env`, chaves `.pem`, `credentials.json` e
+parecidos nunca é enviado.
+
+**Cache:** cada cartão fica em `~/.black-box/narrations/<sessão>.jsonl`, pelo
+hash do que foi enviado (mais a versão do prompt e o modelo). Rever uma sessão
+não custa nada.
+
+**Custo:** o padrão é `claude-haiku-5-5` (US$ 0,10 / 0,50 por milhão de tokens
+de entrada/saída). Um turno de 51 passos (18 blocos) sai por cerca de
+**US$ 0,01**. Há um limite diário (`BLACK_BOX_DAILY_USD`, padrão US$ 1) que o
+servidor confere antes de cada chamada, e o gasto do dia aparece no cabeçalho
+da sessão. Para usar outro modelo: `BLACK_BOX_MODEL=claude-opus-5-5`.
+
+**Credencial:** a do SDK da Anthropic. Rode `ant auth login` (ou defina
+`ANTHROPIC_API_KEY`) antes de `black-box serve`. Sem credencial, o botão
+explica o que falta e não cobra nada.
+
+**Ancoragem:** `src/grounding.js` confere se cada arquivo, caminho ou
+`código` citado no cartão aparece no bloco. Quando não aparece, o cartão
+mostra um aviso.
+
+**Avaliação:** `scripts/eval-narrator.js` sorteia 20 blocos reais das suas
+sessões (com cotas por fase, no máximo 3 por sessão), narra os blocos e grava
+uma folha de revisão em `~/.black-box/eval/<data>/`, fora do repositório.
+Você marca *correto*, *útil* e *inventou* em cada cartão, e `--score` mostra
+o resultado. A meta do PLAN é ≥ 17/20 corretos e 0 passos inventados.
+
+```bash
+node scripts/eval-narrator.js --dry-run
+```
+
+A segurança do servidor: o `POST` que narra exige um cabeçalho próprio. Assim
+uma página de outro site não consegue gastar em seu nome, porque o navegador
+faria um preflight que o servidor nunca responde.
 
 A API usada pela página (`/api/sessions`, `/api/session/<id>`,
 `/api/session/<id>/step/<passo>`) devolve JSON e aceita só ids de sessão, nunca
@@ -131,6 +190,9 @@ npm test
   desconhecidos.
 - `test/web.test.js`: diff de linhas, eixo de tempo com pausas comprimidas e
   formato da página.
+- `test/narrator.test.js`: payload, redação, schema do cartão, recusa e
+  corte, cache, limite diário e ancoragem, tudo com um cliente falso (sem
+  rede e sem custo).
 - `test/fixtures.test.js`: três sessões reais, cortadas e anonimizadas:
   `exploracao` (lê 9+ coisas antes de mexer), `debug` (teste de GPU falha e
   volta a passar) e `subagentes` (três Explore em paralelo). Também confere que

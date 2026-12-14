@@ -3,10 +3,17 @@
   "version": "0.0.1",
   "description": "Turns Claude Code agent transcripts into software-engineering lessons.",
   "type": "module",
-  "bin": { "black-box": "bin/black-box.js" },
-  "engines": { "node": ">=22" },
+  "bin": {
+    "black-box": "bin/black-box.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "test": "node --test test/"
   },
-  "private": true
+  "private": true,
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0"
+  }
 }

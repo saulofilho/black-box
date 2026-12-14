@@ -11,29 +11,14 @@
 // [segredo], images and thinking are emptied, long strings are cut.
 
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
-import { homedir, userInfo } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { parseArgs } from 'node:util';
+import { scrub as scrubText } from '../src/redact.js';
 import { isHumanPrompt } from '../src/session.js';
 import { findSession } from '../src/sessions.js';
 
-const HOME = homedir();
-const USER = userInfo().username;
 const MAX = 4000;
-
-const SECRET = /\b(sk-ant-[\w-]{10,}|sk-[A-Za-z0-9]{20,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_\w{20,}|AKIA[0-9A-Z]{16}|xox[abpr]-[\w-]{10,}|eyJ[\w-]{20,}\.[\w-]{20,}\.[\w-]{10,})\b/g;
-const EMAIL = /[\w.+-]+@[\w-]+\.[\w.-]+/g;
-
-export function scrub(str) {
-  let s = str
-    .split(HOME).join('/home/dev')
-    .split(HOME.replace(/\//g, '-')).join('-home-dev')
-    .replace(SECRET, '[segredo]')
-    .replace(EMAIL, (m) => (m.endsWith('@anthropic.com') || m === 'dev@example.com' ? m : 'dev@example.com'));
-  if (USER.length > 3) s = s.split(USER).join('dev');
-  if (s.length > MAX) s = s.slice(0, MAX) + '…[cortado]';
-  return s;
-}
+const scrub = (str) => scrubText(str, { max: MAX });
 
 function deep(v) {
   if (typeof v === 'string') return scrub(v);

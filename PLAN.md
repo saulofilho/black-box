@@ -96,7 +96,7 @@ fixtures de várias versões.
 - **Stack:** Node ≥ 22, sem framework. O parser e o servidor local usam só a
   biblioteca padrão. A interface é HTML/CSS/JS puro. A narração usa o SDK da
   Anthropic.
-- **Modelos:** `claude-haiku-5-5` para narrar blocos (barato e rápido) e
+- **Modelos:** `claude-haiku-5-5` para narrar blocos (barato e rápido; troque com `BLACK_BOX_MODEL`) e
   `claude-sonnet-5-5` só para o resumo do turno e para o atlas.
 - **Armazenamento:** `~/.black-box/` com cache de narrações (SQLite ou JSONL por
   sessão), progresso do aprendizado e configuração.
@@ -151,7 +151,7 @@ Cada fase termina com algo usável, com testes e explicado no README.
 - **Pronto quando:** dá para rever uma sessão e entender a sequência sem abrir o
   JSONL.
 
-### Fase 2: narrador
+### Fase 2: narrador (construído; avaliação pendente da primeira rodada real)
 - O prompt recebe um bloco estruturado (fase, passos, diffs cortados,
   resultados) e devolve um JSON validado: `oQueFez`, `técnica`, `princípio`,
   `pergunta`, `conceitos[]`.

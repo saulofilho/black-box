@@ -13,15 +13,23 @@ uso:
   black-box sessions [--limit N] [--project nome]   lista sessões, mais novas primeiro
   black-box show <id|arquivo.jsonl> [opções]         linha do tempo de uma sessão
   black-box serve [--port 9043]                      replay no navegador (só localhost)
+  black-box narrate <id> [--turn N] [--dry-run]      narra os blocos com Claude (custa)
 
 opções do show:
   --steps        um passo por linha, com hora
   --turn N       só o turno N
   --json         sessão analisada em JSON (para a interface e para testes)
 
+opções do narrate:
+  --turn N       só o turno N
+  --dry-run      mostra o que seria enviado e o custo estimado, sem chamar a API
+
 variáveis:
   BLACK_BOX_PROJECTS   pasta dos transcripts (padrão ~/.claude/projects)
   BLACK_BOX_HOME       pasta de dados (padrão ~/.black-box)
+  BLACK_BOX_MODEL        modelo do narrador (padrão claude-haiku-5-5)
+  BLACK_BOX_EFFORT       esforço do narrador (padrão medium)
+  BLACK_BOX_DAILY_USD    limite de gasto por dia (padrão 1)
   NO_COLOR               sem cores`;
 
 async function main(argv) {
@@ -35,6 +43,7 @@ async function main(argv) {
       turn: { type: 'string' },
       json: { type: 'boolean' },
       port: { type: 'string' },
+      'dry-run': { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
     },
   });
@@ -66,6 +75,16 @@ async function main(argv) {
     const port = Number(values.port ?? 9043);
     await serve(port);
     console.log(`black-box: http://localhost:${port}`);
+    return;
+  }
+
+  if (cmd === 'narrate') {
+    if (!ref) throw new Error('falta o id da sessão');
+    const { narrate } = await import('../src/narrate-cli.js');
+    await narrate(await findSession(ref), {
+      turn: values.turn ? Number(values.turn) : undefined,
+      dryRun: values['dry-run'],
+    });
     return;
   }
 

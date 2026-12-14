@@ -1,4 +1,5 @@
 import { activeMs, clock, date, duration, h, LABEL, legend, phaseBar } from './lib/dom.js';
+import { blockCard, loadCards, narrateButton, narrateTurnButton, narratorStatus } from './cards.js';
 import { renderDetail } from './detail.js';
 import { timeAxis, turnTimes } from './lib/track.js';
 
@@ -13,6 +14,7 @@ try {
   const res = await fetch(`/api/session/${encodeURIComponent(id)}`);
   if (!res.ok) throw new Error((await res.json()).error);
   session = await res.json();
+  await loadCards(session.id);
   render();
 } catch (err) {
   main.replaceChildren(h('p', { class: 'error' }, `Não deu para abrir a sessão: ${err.message}`));
@@ -32,7 +34,8 @@ function render() {
         h('span', {}, `${duration(activeMs(s.phases))} ativos`),
         h('span', {}, `${s.turns.filter((t) => t.prompt).length} turnos`),
         h('span', {}, `${s.steps} passos`),
-        s.malformed ? h('span', {}, `${s.malformed} linhas ilegíveis`) : null),
+        s.malformed ? h('span', {}, `${s.malformed} linhas ilegíveis`) : null,
+        narratorStatus()),
       phaseBar(s.phases),
       legend(s.phases)),
     ...s.turns.map(renderTurn),
@@ -69,6 +72,7 @@ function renderTurn(t) {
 
   if (t.steps.length) sec.append(renderTrack(t));
   sec.append(renderFlow(t));
+  if (t.blocks.length) sec.querySelector('header').append(narrateTurnButton(t.n, sec));
   return sec;
 }
 
@@ -157,7 +161,7 @@ function renderFlow(t) {
         if (!shown.has(i) && d.start >= first && d.start <= last) { out.append(renderDebug(d, t)); shown.add(i); }
       }
     }
-    out.append(renderBlock(b, t));
+    out.append(renderBlock(b, t, t.blocks.indexOf(b)));
   }
   textsUpTo(Infinity);
   if (!t.steps.length && !t.texts.length) out.append(h('p', { class: 'empty' }, 'Sem ferramentas nem resposta neste turno.'));
@@ -180,13 +184,16 @@ function renderDebug(d, t) {
     h('span', { class: 'st' }, `${d.resolved ? 'resolvido' : 'em aberto'} · ${n} passos`));
 }
 
-function renderBlock(b, t) {
+function renderBlock(b, t, bi) {
   const steps = b.steps.map((i) => t.steps[i]);
   const ms = steps.reduce((n, st) => n + Math.max((st.end ?? st.start) - st.start, 0), 0);
-  return h('div', { class: 'block' },
+  const slot = blockCard(t.n, bi);
+  return h('div', { class: 'block', dataset: { block: bi } },
     h('div', { class: 'bh' },
       h('span', { class: `chip ph-${b.phase}` }, LABEL[b.phase]),
-      h('span', { class: 'bc' }, `${steps.length} passo${steps.length > 1 ? 's' : ''} · ${duration(ms)} em ferramentas`)),
+      h('span', { class: 'bc' }, `${steps.length} passo${steps.length > 1 ? 's' : ''} · ${duration(ms)} em ferramentas`),
+      narrateButton(t.n, bi, slot)),
+    slot,
     ...steps.map((st) => renderStep(st)));
 }
 

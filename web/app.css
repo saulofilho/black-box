@@ -241,7 +241,39 @@ pre.code.err { border-color: #5a2a30; }
 .empty, .loading, .error { padding: 40px 0; color: var(--muted); }
 .error { color: var(--debug); }
 
+/* narrator */
+.shead .meta .narr { color: var(--faint); }
+.turn > header .narrate { margin-left: auto; }
+button.narrate {
+  margin-left: auto; padding: 2px 10px; border-radius: 4px; cursor: pointer;
+  background: none; border: 1px solid var(--line); color: var(--muted); font: 11px var(--mono);
+}
+button.narrate:hover:not(:disabled) { color: var(--orange); border-color: var(--orange); }
+button.narrate:disabled { opacity: .6; cursor: default; }
+.card {
+  margin: 0; padding: 12px 16px 10px; border-bottom: 1px solid var(--line);
+  background: linear-gradient(180deg, rgba(255, 90, 31, .06), transparent 70%);
+  font-size: 13.5px;
+}
+.card.pending { color: var(--muted); font-style: italic; }
+.card.failed { color: #ff8a95; }
+.card .what { margin: 0 0 10px; font-size: 14px; }
+.card dl { display: grid; grid-template-columns: 92px 1fr; gap: 6px 14px; margin: 0 0 10px; }
+.card dt { font: 600 10.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--faint); padding-top: 3px; }
+.card dd { margin: 0; }
+.card .src { display: block; margin-top: 3px; font-size: 9.5px; letter-spacing: .04em; }
+.card .src.hyp { color: var(--plan); }
+.card .src.agent { color: var(--implement); }
+.card .q { margin: 0 0 10px; padding: 8px 12px; border-radius: 4px; background: rgba(232, 197, 71, .08); border-left: 2px solid var(--plan); }
+.card .q b { font: 700 10.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--plan); }
+.card .concepts { margin: 0 0 8px; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; color: #c9c6bf; }
+.card .concepts b { font-family: var(--mono); font-size: 12px; color: var(--explore); margin-right: 4px; }
+.card .warn { color: var(--plan); font-size: 12px; margin: 0 0 6px; }
+.card code { font: 12px var(--mono); padding: 1px 4px; border-radius: 3px; background: #0d0e10; border: 1px solid var(--line); }
+.card footer { font: 10.5px var(--mono); color: var(--faint); }
+
 @media (max-width: 860px) {
+  .card dl { grid-template-columns: 1fr; }
   .layout { grid-template-columns: 1fr; }
   .side { display: none; }
   .main { padding: 20px 16px 80px; }
