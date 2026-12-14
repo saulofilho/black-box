@@ -1,32 +1,63 @@
-# CAIXA-PRETA
+# BLACK BOX
 
-Abre a caixa-preta do agente. Lê os transcripts do Claude Code e mostra o
+Abre a caixa-preta (black box) do agente. Lê os transcripts do Claude Code e mostra o
 trabalho como um engenheiro veria: em que fase o agente estava, o que leu antes
 de mexer, onde quebrou e como consertou, o que delegou a subagentes.
 
-O plano completo está em [PLAN.md](PLAN.md). **Estado: Fase 0 pronta**, com o
-leitor de transcripts e a linha do tempo no terminal. Ainda não há narração por
-IA: tudo o que aparece aqui vem direto do transcript.
+O plano completo está em [PLAN.md](PLAN.md). **Estado: Fases 0 e 1 prontas.**
+Já existem o leitor de transcripts, a linha do tempo no terminal e o replay no
+navegador. Ainda não há narração por IA: tudo o que aparece aqui vem direto do
+transcript.
+
+## Replay no navegador
+
+```bash
+node bin/black-box.js serve
+```
+
+Abra <http://localhost:9043>. O servidor só escuta em `127.0.0.1`.
+
+- **Lista:** todas as sessões, com uma mini barra das fases, turnos, passos,
+  tempo ativo e episódios de debug. O filtro busca por título, projeto ou id.
+- **Sessão:** um turno por seção, com os turnos na barra lateral.
+  - **Pista (track):** a gravação do turno no tempo. Cada passo é um segmento
+    colorido pela fase. Pausas longas (você respondendo, um build demorado)
+    são comprimidas e marcadas com `⋯`. A faixa vermelha embaixo marca o
+    debug. Cada subagente ganha uma pista própria abaixo da principal, e isso
+    mostra o fan-out em paralelo. Passar o mouse num segmento destaca o passo,
+    e clicar abre o passo.
+  - **Fluxo:** os blocos de fase na ordem em que aconteceram, intercalados com
+    o que o agente escreveu entre eles. Trechos com decisão ("em vez de",
+    "optei"…) ficam destacados. O cartão de debug traz o sintoma e se o
+    episódio foi resolvido.
+  - **Passo aberto:** Edit vira um diff com as linhas iguais dobradas, Write
+    mostra o arquivo novo, Bash mostra o comando e a saída (vermelha quando
+    falhou), e um subagente mostra as instruções, os passos dele e o relatório
+    final. Campos longos são cortados, e "ver completo" busca o passo inteiro.
+
+A API usada pela página (`/api/sessions`, `/api/session/<id>`,
+`/api/session/<id>/step/<passo>`) devolve JSON e aceita só ids de sessão, nunca
+caminhos de arquivo.
 
 ## Uso
 
 Requer Node ≥ 22, sem dependências.
 
 ```bash
-node bin/caixa-preta.js sessions --limit 15
+node bin/black-box.js sessions --limit 15
 ```
 
 ```bash
-node bin/caixa-preta.js show 9f2137a3
+node bin/black-box.js show 9f2137a3
 ```
 
 ```bash
-node bin/caixa-preta.js show 9f2137a3 --turn 4 --steps
+node bin/black-box.js show 9f2137a3 --turn 4 --steps
 ```
 
 - `sessions`: lista as sessões de `~/.claude/projects`, das mais novas para as
   mais antigas, com projeto, turnos, passos e título. Um índice leve em
-  `~/.caixa-preta/index.json` evita reler arquivos que não mudaram.
+  `~/.black-box/index.json` evita reler arquivos que não mudaram.
 - `show <id>`: mostra a linha do tempo da sessão. O id pode ser só o começo
   (8 letras bastam) ou o caminho de um `.jsonl`.
   - `--steps`: um passo por linha, com a hora.
@@ -55,6 +86,7 @@ Turno 1 "Começar Fase 0" · 51 passos · 9m50s
             └─ <sessão>/subagents/agent-*.jsonl   → src/session.js  (turnos, passos, resultados, subagentes)
                                                   → src/phases.js   (tipo de cada passo, fases, debug)
                                                   → src/render.js   (terminal)
+                                                  → src/api.js + src/server.js → web/ (replay)
 ```
 
 **Turno:** começa num pedido digitado por você. Lembretes do sistema,
@@ -97,6 +129,8 @@ npm test
 - `test/session.test.js`: um transcript escrito à mão com exploração, edição,
   teste quebrado, conserto e teste passando; também linhas quebradas e tipos
   desconhecidos.
+- `test/web.test.js`: diff de linhas, eixo de tempo com pausas comprimidas e
+  formato da página.
 - `test/fixtures.test.js`: três sessões reais, cortadas e anonimizadas:
   `exploracao` (lê 9+ coisas antes de mexer), `debug` (teste de GPU falha e
   volta a passar) e `subagentes` (três Explore em paralelo). Também confere que

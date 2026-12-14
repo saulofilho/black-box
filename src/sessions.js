@@ -1,17 +1,18 @@
 // Finds sessions under ~/.claude/projects and keeps a light index in
-// ~/.caixa-preta/index.json (keyed by file size + mtime), so listing does not
+// ~/.black-box/index.json (keyed by file size + mtime), so listing does not
 // re-read gigabytes every time.
 
 import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
 import { readTranscript } from './read.js';
+import { analyze } from './phases.js';
 import { buildSession } from './session.js';
 
-export const PROJECTS_DIR = process.env.CAIXA_PRETA_PROJECTS ?? join(homedir(), '.claude', 'projects');
-export const DATA_DIR = process.env.CAIXA_PRETA_HOME ?? join(homedir(), '.caixa-preta');
+export const PROJECTS_DIR = process.env.BLACK_BOX_PROJECTS ?? join(homedir(), '.claude', 'projects');
+export const DATA_DIR = process.env.BLACK_BOX_HOME ?? join(homedir(), '.black-box');
 const INDEX = join(DATA_DIR, 'index.json');
-const INDEX_VERSION = 1;
+const INDEX_VERSION = 2;
 
 /** Every top-level session file: [{ file, id, dir, size, mtime }]. */
 export async function sessionFiles(root = PROJECTS_DIR) {
@@ -50,7 +51,7 @@ const indexFilter = (line) =>
 /** Summary of one session for listing. */
 async function summarize(f) {
   const { records } = await readTranscript(f.file, { filter: indexFilter });
-  const s = buildSession(records, { id: f.id });
+  const s = analyze(buildSession(records, { id: f.id }));
   return {
     id: f.id,
     file: f.file,
@@ -60,6 +61,8 @@ async function summarize(f) {
     end: s.end,
     turns: s.turns.filter((t) => t.prompt).length,
     steps: s.stats.steps,
+    phases: s.phases,
+    debug: s.turns.reduce((n, t) => n + t.debug.length, 0),
     size: f.size,
     key: `${f.size}:${Math.round(f.mtime)}`,
   };

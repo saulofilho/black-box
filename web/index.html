@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BLACK BOX · sessões</title>
+  <link rel="icon" href="/web/icon.svg">
+  <link rel="stylesheet" href="/web/app.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="/"><span class="box"></span>BLACK BOX</a>
+    <span class="crumb">gravador de voo do agente</span>
+  </header>
+  <main class="wrap">
+    <section class="hero">
+      <h1>Sessões gravadas</h1>
+      <p>Cada sessão do Claude Code, reaberta como um engenheiro veria: o que o agente leu,
+        o que mudou, onde quebrou e como consertou.</p>
+    </section>
+    <div class="tools">
+      <input id="q" type="search" placeholder="Filtrar por título ou projeto" aria-label="Filtrar sessões">
+      <span class="count" id="count"></span>
+    </div>
+    <div id="list" class="loading">Indexando sessões…</div>
+  </main>
+  <script type="module" src="/web/list.js"></script>
+</body>
+</html>

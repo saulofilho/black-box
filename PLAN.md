@@ -1,13 +1,13 @@
-# CAIXA-PRETA: plano
+# BLACK BOX: plano
 
 Uma ferramenta que pega o que o agente (Claude Code) faz enquanto implementa e
 transforma isso em **aula de engenharia de software**. A ideia é aprender
 "olhando por cima do ombro" de alguém trabalhando. O nome vem de abrir a
-caixa-preta do agente, e também do gravador de voo, que registra tudo para
-entender depois o que aconteceu.
+caixa-preta (black box) do agente, e também do gravador de voo, que registra
+tudo para entender depois o que aconteceu.
 
 O trace do agente ("Read X", "grep Y", "Edit Z", "npm test → 2 falhas") passa
-rápido, sem o porquê, e fica abstrato. O CAIXA-PRETA traduz cada trecho em raciocínio
+rápido, sem o porquê, e fica abstrato. O BLACK BOX traduz cada trecho em raciocínio
 de engenharia: em que fase o agente está, que técnica está usando, que princípio
 aparece no diff, como ele chegou à causa de um erro, por que delegou algo a um
 subagente. Tudo isso vem do código real dos seus projetos, não de exemplos de
@@ -98,7 +98,7 @@ fixtures de várias versões.
   Anthropic.
 - **Modelos:** `claude-haiku-5-5` para narrar blocos (barato e rápido) e
   `claude-sonnet-5-5` só para o resumo do turno e para o atlas.
-- **Armazenamento:** `~/.caixa-preta/` com cache de narrações (SQLite ou JSONL por
+- **Armazenamento:** `~/.black-box/` com cache de narrações (SQLite ou JSONL por
   sessão), progresso do aprendizado e configuração.
 - **Porta local:** 9043.
 
@@ -131,19 +131,19 @@ Um **bloco** é uma sequência de passos da mesma fase (com limite de tamanho).
 
 Cada fase termina com algo usável, com testes e explicado no README.
 
-### Fase 0: parser e linha do tempo crua
-- `caixa-preta sessions`: lista sessões (projeto, título, data, nº de passos).
-- `caixa-preta show <id>`: imprime turnos → passos → fases no terminal.
+### Fase 0: parser e linha do tempo crua ✅
+- `black-box sessions`: lista sessões (projeto, título, data, nº de passos).
+- `black-box show <id>`: imprime turnos → passos → fases no terminal.
 - Parser em streaming (arquivos grandes), tolerante a tipos desconhecidos,
   com subagentes ligados ao passo que os criou.
 - Heurística de fases e detecção de episódios de debug.
 - **Fixtures:** 3 sessões reais **reduzidas e anonimizadas** (sem e-mail, sem
   caminhos pessoais, sem segredos), cobrindo exploração longa, debug e
   subagentes paralelos.
-- **Pronto quando:** `caixa-preta show` numa sessão real mostra fases que fazem
+- **Pronto quando:** `black-box show` numa sessão real mostra fases que fazem
   sentido para você, e os testes passam nas fixtures.
 
-### Fase 1: replay visual (sem LLM)
+### Fase 1: replay visual (sem LLM) ✅
 - Servidor local (porta 9043) com a lista de sessões e a página de uma sessão.
 - Linha do tempo por fases (barras coloridas proporcionais ao tempo), passos
   agrupados em blocos, diffs com realce, comandos e resultados recolhíveis.

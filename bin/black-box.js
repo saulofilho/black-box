@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// caixa-preta: turns Claude Code transcripts into an engineering timeline.
+// black-box: turns Claude Code transcripts into an engineering timeline.
 
 import { parseArgs } from 'node:util';
 import { analyze } from '../src/phases.js';
@@ -7,11 +7,12 @@ import { renderList, renderSession } from '../src/render.js';
 import { loadSession } from '../src/session.js';
 import { findSession, listSessions } from '../src/sessions.js';
 
-const HELP = `caixa-preta: abre a caixa-preta do agente
+const HELP = `black-box: abre a caixa-preta (black box) do agente
 
 uso:
-  caixa-preta sessions [--limit N] [--project nome]   lista sessões, mais novas primeiro
-  caixa-preta show <id|arquivo.jsonl> [opções]         linha do tempo de uma sessão
+  black-box sessions [--limit N] [--project nome]   lista sessões, mais novas primeiro
+  black-box show <id|arquivo.jsonl> [opções]         linha do tempo de uma sessão
+  black-box serve [--port 9043]                      replay no navegador (só localhost)
 
 opções do show:
   --steps        um passo por linha, com hora
@@ -19,8 +20,8 @@ opções do show:
   --json         sessão analisada em JSON (para a interface e para testes)
 
 variáveis:
-  CAIXA_PRETA_PROJECTS   pasta dos transcripts (padrão ~/.claude/projects)
-  CAIXA_PRETA_HOME       pasta de dados (padrão ~/.caixa-preta)
+  BLACK_BOX_PROJECTS   pasta dos transcripts (padrão ~/.claude/projects)
+  BLACK_BOX_HOME       pasta de dados (padrão ~/.black-box)
   NO_COLOR               sem cores`;
 
 async function main(argv) {
@@ -33,6 +34,7 @@ async function main(argv) {
       steps: { type: 'boolean' },
       turn: { type: 'string' },
       json: { type: 'boolean' },
+      port: { type: 'string' },
       help: { type: 'boolean', short: 'h' },
     },
   });
@@ -51,7 +53,7 @@ async function main(argv) {
   }
 
   if (cmd === 'show') {
-    if (!ref) throw new Error('falta o id da sessão (veja: caixa-preta sessions)');
+    if (!ref) throw new Error('falta o id da sessão (veja: black-box sessions)');
     const file = await findSession(ref);
     const session = analyze(await loadSession(file));
     if (values.json) { console.log(JSON.stringify(session, null, 2)); return; }
@@ -59,10 +61,18 @@ async function main(argv) {
     return;
   }
 
+  if (cmd === 'serve') {
+    const { serve } = await import('../src/server.js');
+    const port = Number(values.port ?? 9043);
+    await serve(port);
+    console.log(`black-box: http://localhost:${port}`);
+    return;
+  }
+
   throw new Error(`comando desconhecido: ${cmd}\n\n${HELP}`);
 }
 
 main(process.argv.slice(2)).catch((err) => {
-  console.error(`caixa-preta: ${err.message}`);
+  console.error(`black-box: ${err.message}`);
   process.exit(1);
 });

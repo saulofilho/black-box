@@ -1,9 +1,9 @@
 {
-  "name": "caixa-preta",
+  "name": "black-box",
   "version": "0.0.1",
   "description": "Turns Claude Code agent transcripts into software-engineering lessons.",
   "type": "module",
-  "bin": { "caixa-preta": "bin/caixa-preta.js" },
+  "bin": { "black-box": "bin/black-box.js" },
   "engines": { "node": ">=22" },
   "scripts": {
     "test": "node --test test/"

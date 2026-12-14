@@ -138,7 +138,7 @@ export function renderSession(s, opts = {}) {
   const L = [];
   const active = Object.values(s.phases).reduce((n, v) => n + v.ms, 0);
   const span = `${duration(active)} ativos`;
-  L.push(c.bold(`CAIXA-PRETA · ${s.title ?? s.id}`));
+  L.push(c.bold(`BLACK BOX · ${s.title ?? s.id}`));
   L.push(c.dim(`${s.id} · ${projectName(s.cwd)} · ${date(s.start)} · ${span} · ${s.stats.steps} passos`));
   L.push(phaseBar(s.phases, 60));
   L.push(phaseLegend(s.phases));
