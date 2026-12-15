@@ -6,6 +6,8 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { findStep, getSession, slimStep, toPage } from './api.js';
+import { momentKey, narrateMoment } from './moment-cards.js';
+import { findMoments } from './moments.js';
 import { checkGrounding } from './grounding.js';
 import { blockKey, DAILY_USD, ENGINE, loadCards, makeClient, MODEL, narrateBlock, NarratorError, spentToday } from './narrator.js';
 import { findSession, listSessions } from './sessions.js';
@@ -34,6 +36,13 @@ async function sessionCards(s) {
     const e = cards.get(hash);
     if (e) out[`${ti + 1}:${bi}`] = { ...e, grounding: checkGrounding(e.card, payload) };
   }));
+  s.turns.forEach((t, ti) => {
+    for (const mo of findMoments(t)) {
+      const k = momentKey(s, ti, mo.id);
+      const e = k && cards.get(k.hash);
+      if (e) out[`${ti + 1}:${mo.id}`] = { ...e, grounding: checkGrounding(e.card, k.payload) };
+    }
+  });
   return out;
 }
 
@@ -75,17 +84,24 @@ async function sessionFile(id) {
 export async function handle(req, res) {
   const url = new URL(req.url, 'http://localhost');
   const path = url.pathname;
-  let m = path.match(/^\/api\/session\/([^/]+)\/narrate$/);
+  let m = path.match(/^\/api\/session\/([^/]+)\/(narrate|moment)$/);
   if (m && req.method === 'POST') {
     // A custom header makes browsers on other sites preflight the request,
     // which this server never answers: only this page can spend money.
     if (req.headers['x-black-box'] !== '1') return send(res, 403, { error: 'cabeçalho ausente' });
-    const { turn, block } = await readJson(req);
+    const { turn, block, moment } = await readJson(req);
     const s = await getSession(await sessionFile(m[1]));
     const ti = Number(turn) - 1;
-    const bi = Number(block);
-    if (!s.turns[ti]?.blocks[bi]) return send(res, 404, { error: 'bloco não encontrado' });
+    if (!s.turns[ti]) return send(res, 404, { error: 'turno não encontrado' });
     try {
+      if (m[2] === 'moment') {
+        const k = typeof moment === 'string' && momentKey(s, ti, moment);
+        if (!k) return send(res, 404, { error: 'momento não encontrado' });
+        const r = await narrateMoment(s, ti, moment, { client: await getClient() });
+        return send(res, 200, { ...r, grounding: checkGrounding(r.card, k.payload), spentToday: await spentToday() });
+      }
+      const bi = Number(block);
+      if (!s.turns[ti].blocks[bi]) return send(res, 404, { error: 'bloco não encontrado' });
       const r = await narrateBlock(s, ti, bi, { client: await getClient() });
       const { payload } = blockKey(s, ti, bi);
       return send(res, 200, { ...r, grounding: checkGrounding(r.card, payload), spentToday: await spentToday() });

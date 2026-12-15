@@ -168,7 +168,13 @@ aprovada pelo usuário (20/20).
 - **Pronto quando:** a página da Fase 1 mostra um cartão ao lado de cada bloco e
   a avaliação bate a meta.
 
-### Fase 3: momentos-chave
+### Fase 3: momentos-chave ✅
+
+Feito em 2026-12-15: os quatro momentos são achados sem IA (60 debugs, 50
+decisões, 37 delegações e 316 navegações em 76 sessões reais), cada um com
+cartão próprio; resumo do turno com pergunta e glossário ligado aos cartões e
+ao texto do agente. O relatório dos subagentes agora vem do `SubagentHandback`
+(26 de 41 pareciam vazios).
 - **Casos de debug:** sintoma → hipótese → evidência → correção, num cartão
   próprio e em destaque.
 - **Decisões:** trechos do texto do agente com trade-off ("em vez de", "optei",

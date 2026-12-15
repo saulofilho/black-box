@@ -266,7 +266,9 @@ function mergePhaseTime(list) {
 const SYMPTOM = /(✖|✗|\bFAIL\b|not ok|\bError\b|error:|\bexception\b|assert|expected|Traceback|fatal:|cannot|not found|undefined)/i;
 export function symptom(out = '') {
   const lines = String(out).split('\n').map((l) => l.trim()).filter(Boolean)
-    .filter((l) => !/^(>|\$|npm (ERR|error) (code|path|command|A complete log)|Exit code \d+$)/.test(l));
+    .filter((l) => !/^(>|\$|npm (ERR|error) (code|path|command|A complete log)|Exit code \d+$)/.test(l))
+    // Chromium's own log lines ([pid:tid:date/time:ERROR:file]) are noise
+    .filter((l) => !/^\[\d+:\d+:\d+\/[\d.]+:(ERROR|WARNING|INFO)/.test(l));
   return (lines.find((l) => SYMPTOM.test(l)) ?? lines.at(-1) ?? firstLine(out)).slice(0, 160);
 }
 

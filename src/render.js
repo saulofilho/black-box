@@ -1,5 +1,6 @@
 // Terminal rendering of sessions and timelines (PT-BR labels).
 
+import { isDecision } from './moments.js';
 import { homedir } from 'node:os';
 import { LABEL, PHASES } from './phases.js';
 
@@ -170,7 +171,7 @@ export function renderSession(s, opts = {}) {
       const n = turn.steps.slice(d.start, d.end + 1).filter((x) => x.phase !== 'meta').length;
       L.push(c.red(`  ⚑ debug: ${oneLine(d.symptom, 90)}`) + c.dim(` → ${d.resolved ? 'resolvido' : 'em aberto'} em ${n} passos`));
     }
-    const decisions = turn.texts.filter((t) => DECISION.test(t.text)).length;
+    const decisions = turn.texts.filter((t) => isDecision(t.text)).length;
     if (decisions) L.push(c.dim(`  ${decisions} trecho(s) com decisão no texto do agente`));
   });
   return L.join('\n');

@@ -7,6 +7,8 @@ import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { blockPayload, payloadHash } from './payload.js';
+
+export { payloadHash as payloadHashFor };
 import { DATA_DIR } from './sessions.js';
 
 export const PROMPT_VERSION = 'n1';
@@ -74,6 +76,28 @@ export const CARD_SCHEMA = {
   additionalProperties: false,
 };
 
+/** Shallow check of an object against a JSON schema of this file's shape. */
+export function validateBySchema(obj, schema) {
+  const errs = [];
+  if (!obj || typeof obj !== 'object') return ['não é um objeto'];
+  for (const k of schema.required ?? []) if (!(k in obj)) errs.push(`falta ${k}`);
+  for (const [k, def] of Object.entries(schema.properties ?? {})) {
+    if (!(k in obj)) continue;
+    const v = obj[k];
+    if (def.type === 'string' && (typeof v !== 'string' || !v.trim())) errs.push(`${k} vazio`);
+    if (def.enum && !def.enum.includes(v)) errs.push(`${k} inválido`);
+    if (def.type === 'boolean' && typeof v !== 'boolean') errs.push(`${k} não é booleano`);
+    if (def.type === 'array') {
+      if (!Array.isArray(v)) { errs.push(`${k} não é lista`); continue; }
+      const req = def.items?.required ?? [];
+      for (const x of v) {
+        if (def.items?.type === 'string' ? typeof x !== 'string' : req.some((r) => typeof x?.[r] !== 'string')) errs.push(`item inválido em ${k}`);
+      }
+    }
+  }
+  return errs;
+}
+
 /** Validates a card; returns a list of problems (empty when valid). */
 export function validateCard(card) {
   const errs = [];
@@ -94,6 +118,14 @@ export function validateCard(card) {
   return errs;
 }
 
+/** Models sometimes copy JSON escapes (\\") from the payload into prose. */
+export function tidy(v) {
+  if (typeof v === 'string') return v.replace(/\\+"/g, '"');
+  if (Array.isArray(v)) return v.map(tidy);
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, tidy(x)]));
+  return v;
+}
+
 export class NarratorError extends Error {
   constructor(message, code) { super(message); this.code = code; }
 }
@@ -105,17 +137,18 @@ export class NarratorError extends Error {
  */
 export async function narratePayload(payload, opts) {
   const model = opts.model ?? MODEL;
+  const schema = opts.schema ?? CARD_SCHEMA;
   const response = await opts.client.messages.create({
     model,
     max_tokens: 8000,
-    system: SYSTEM,
+    system: opts.system ?? SYSTEM,
     output_config: {
       effort: opts.effort ?? EFFORT,
-      format: { type: 'json_schema', schema: CARD_SCHEMA },
+      format: { type: 'json_schema', schema },
     },
     messages: [{
       role: 'user',
-      content: `Bloco para narrar (JSON extraído do registro da sessão):\n\n${JSON.stringify(payload, null, 1)}`,
+      content: `${opts.intro ?? 'Bloco para narrar'} (JSON extraído do registro da sessão):\n\n${JSON.stringify(payload, null, 1)}`,
     }],
   });
   if (response.stop_reason === 'refusal') {
@@ -124,8 +157,8 @@ export async function narratePayload(payload, opts) {
   if (response.stop_reason === 'max_tokens') throw new NarratorError('resposta cortada (max_tokens)', 'max_tokens');
   const text = response.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
   let card;
-  try { card = JSON.parse(text); } catch { throw new NarratorError('resposta não é JSON', 'parse'); }
-  const errs = validateCard(card);
+  try { card = tidy(JSON.parse(text)); } catch { throw new NarratorError('resposta não é JSON', 'parse'); }
+  const errs = opts.schema ? validateBySchema(card, schema) : validateCard(card);
   if (errs.length) throw new NarratorError(`cartão inválido: ${errs.join(', ')}`, 'schema');
   return { card, usage: response.usage, model };
 }
@@ -142,7 +175,7 @@ export async function loadCards(sessionId) {
   try { text = await readFile(join(dir(), `${sessionId}.jsonl`), 'utf8'); } catch { return out; }
   for (const line of text.split('\n')) {
     if (!line) continue;
-    try { const e = JSON.parse(line); out.set(e.hash, e); } catch { /* skip */ }
+    try { const e = JSON.parse(line); e.card = tidy(e.card); out.set(e.hash, e); } catch { /* skip */ }
   }
   return out;
 }
@@ -183,7 +216,18 @@ export function blockKey(session, ti, bi, model = MODEL) {
 export async function narrateBlock(session, ti, bi, opts) {
   const model = opts.model ?? MODEL;
   const { payload, hash } = blockKey(session, ti, bi, model);
-  const cards = opts.cards ?? await loadCards(session.id);
+  return runJob(session.id, { payload, hash, meta: { turn: ti + 1, block: bi } }, { ...opts, model });
+}
+
+/**
+ * One cached, budgeted narrator call. Shared by blocks and moments.
+ * @param {string} sessionId
+ * @param {{ payload, hash, meta: object }} job
+ * @param {object} opts client, model, cards, dailyUsd, system, schema, intro
+ */
+export async function runJob(sessionId, { payload, hash, meta }, opts) {
+  const model = opts.model ?? MODEL;
+  const cards = opts.cards ?? await loadCards(sessionId);
   const hit = cards.get(hash);
   if (hit) return { ...hit, cached: true };
 
@@ -197,8 +241,8 @@ export async function narrateBlock(session, ti, bi, opts) {
   const engine = opts.client.engine ?? 'api';
   // On the CLI engine the call counts against the Claude plan, not money.
   const usd = engine === 'cli' ? 0 : cost(usage, model);
-  const entry = { hash, turn: ti + 1, block: bi, card, usage, model, engine, usd, at: new Date().toISOString() };
-  await saveCard(session.id, entry);
+  const entry = { hash, ...meta, card, usage, model, engine, usd, at: new Date().toISOString() };
+  await saveCard(sessionId, entry);
   await addSpend(usd);
   cards.set(hash, entry);
   return { ...entry, cached: false };

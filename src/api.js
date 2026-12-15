@@ -3,7 +3,8 @@
 
 import { stat } from 'node:fs/promises';
 import { analyze } from './phases.js';
-import { DECISION, describeStep, projectName, shortPath } from './render.js';
+import { findMoments, isDecision } from './moments.js';
+import { describeStep, projectName, shortPath } from './render.js';
 import { loadSession } from './session.js';
 
 export const LIMIT = 12_000;
@@ -60,6 +61,7 @@ export function slimStep(step, cwd) {
       phases: sub.phases,
       steps: sub.steps.map((s) => slimStep(s, cwd)),
       texts: sub.texts.map((t) => ({ text: cut(t.text, 4000)[0], at: t.at, ts: t.ts })),
+      report: cut(sub.report ?? '', 8000)[0],
     };
   }
   return out;
@@ -88,8 +90,11 @@ export function toPage(s) {
         steps: t.steps.map((st) => slimStep(st, s.cwd)),
         blocks: t.blocks.map((b) => ({ phase: b.phase, steps: b.steps.map((st) => index.get(st)) })),
         debug: t.debug,
+        moments: findMoments(t).map(({ id, kind, at, block, label, resolved, parallel, steps, text }) => ({
+          id, kind, at, block, label, resolved, parallel, text, size: steps.length,
+        })),
         texts: t.texts.map((x) => ({
-          text: cut(x.text, 8000)[0], at: x.at, ts: x.ts, decision: DECISION.test(x.text),
+          text: cut(x.text, 8000)[0], at: x.at, ts: x.ts, decision: isDecision(x.text),
         })),
       };
     }),

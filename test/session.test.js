@@ -102,3 +102,14 @@ test('leitor: tipos desconhecidos e linhas quebradas não derrubam nada', async 
   const s = buildSession(got);
   assert.equal(s.stats.steps, 8); // the blob's tool_use is not a step
 });
+
+test('subagent report comes from SubagentHandback when there is no final text', async () => {
+  const { buildSubagent } = await import('../src/session.js');
+  const ts = (s) => `2026-12-15T10:00:0${s}.000Z`;
+  const recs = [
+    { type: 'user', timestamp: ts(0), message: { role: 'user', content: 'brief' } },
+    { type: 'assistant', timestamp: ts(1), message: { role: 'assistant', content: [{ type: 'tool_use', id: 'h1', name: 'SubagentHandback', input: { message: 'the report' } }] } },
+    { type: 'user', timestamp: ts(2), message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'h1', content: 'delivered' }] } },
+  ];
+  assert.equal(buildSubagent(recs).report, 'the report');
+});

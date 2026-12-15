@@ -65,23 +65,28 @@ function hint(err) {
   return null;
 }
 
-async function narrateInto(turnN, blockI, slot, btn) {
+function narrateInto(turnN, blockI, slot, btn) {
+  return callNarrator({ turn: turnN, block: blockI }, 'narrate', `${turnN}:${blockI}`, slot, btn, renderCard, 'o bloco');
+}
+
+async function callNarrator(body, route, key, slot, btn, render, what) {
   btn.disabled = true;
   btn.textContent = 'narrando…';
-  slot.replaceChildren(h('div', { class: 'card pending' }, 'O narrador está lendo o bloco…'));
+  slot.replaceChildren(h('div', { class: 'card pending' }, `O narrador está lendo ${what}…`));
   try {
-    const res = await fetch(`/api/session/${encodeURIComponent(state.sessionId)}/narrate`, {
+    const res = await fetch(`/api/session/${encodeURIComponent(state.sessionId)}/${route}`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-black-box': '1' },
-      body: JSON.stringify({ turn: turnN, block: blockI }),
+      body: JSON.stringify(body),
     });
     const data = await res.json();
     if (!res.ok) throw Object.assign(new Error(data.error), { code: data.code });
-    state.cards[`${turnN}:${blockI}`] = data;
+    state.cards[key] = data;
     state.spentToday = data.spentToday ?? state.spentToday;
-    slot.replaceChildren(renderCard(data));
+    slot.replaceChildren(render(data));
     btn.remove();
     refreshStatus();
+    refreshSummary(body.turn);
     return true;
   } catch (err) {
     slot.replaceChildren(h('div', { class: 'card failed' }, `Não deu para narrar: ${err.message}`,
@@ -94,14 +99,20 @@ async function narrateInto(turnN, blockI, slot, btn) {
 
 /** Narrates every block of a turn that has no card yet, in order. */
 export function narrateTurnButton(turnN, section) {
-  const btn = h('button', { class: 'narrate turn-n', title: 'Narra todos os blocos deste turno que ainda não têm cartão' }, 'narrar turno');
+  const btn = h('button', { class: 'narrate turn-n', title: 'Narra os blocos e os momentos-chave deste turno que ainda não têm cartão' }, 'narrar turno');
   btn.addEventListener('click', async () => {
     btn.disabled = true;
+    let ok = true;
     for (const b of section.querySelectorAll('.block')) {
-      const nb = b.querySelector('button.narrate');
+      const nb = b.querySelector(':scope > .bh button.narrate');
       if (!nb) continue;
-      const ok = await narrateInto(turnN, Number(b.dataset.block), b.querySelector('.cslot'), nb);
+      ok = await narrateInto(turnN, Number(b.dataset.block), b.querySelector('.cslot'), nb);
       if (!ok) break;
+    }
+    for (const box of ok ? section.querySelectorAll('.moment') : []) {
+      const nb = box.querySelector('button.narrate');
+      if (!nb) continue;
+      if (!await nb.run()) break;
     }
     btn.textContent = 'turno narrado';
   });
@@ -111,7 +122,7 @@ export function narrateTurnButton(turnN, section) {
 export function renderCard(e) {
   const c = e.card;
   const hyp = c.porqueFonte === 'hipotese';
-  return h('div', { class: 'card' },
+  return h('div', { class: 'card', id: e.turn != null ? `c-${e.turn}-b${e.block}` : undefined },
     h('p', { class: 'what' }, rich(c.oQueFez)),
     h('dl', {},
       h('dt', {}, 'Técnica'), h('dd', {}, rich(c.tecnica)),
@@ -126,4 +137,194 @@ export function renderCard(e) {
       ? h('p', { class: 'warn' }, `⚠ O cartão cita o que não aparece no bloco: ${e.grounding.unsupported.join(', ')}`)
       : null,
     h('footer', {}, `${e.model} · ${e.engine === 'cli' ? 'plano Claude' : usd(e.usd ?? 0)}${e.cached ? ' · do cache' : ''}`));
+}
+
+// ── key moments (phase 3) ────────────────────────────────────────────
+
+export const MOMENT = {
+  debug: { icon: '⚑', title: 'CASO DE DEBUG', what: 'o caso de debug' },
+  decision: { icon: '◆', title: 'DECISÃO', what: 'a decisão' },
+  delegate: { icon: '⇉', title: 'DELEGAÇÃO', what: 'a delegação' },
+  navigation: { icon: '⌕', title: 'NAVEGAÇÃO', what: 'a navegação' },
+};
+
+/** Box for one key moment: what the parser found, plus its card. */
+export function momentBox(turnN, m) {
+  const meta = MOMENT[m.kind];
+  const key = `${turnN}:${m.id}`;
+  const slot = h('div', { class: 'cslot' });
+  const entry = state.cards[key];
+  if (entry) slot.append(renderMomentCard(entry));
+  const facts = {
+    debug: `${m.resolved ? 'resolvido' : 'em aberto'} · ${m.size} passos`,
+    decision: 'nas palavras do agente',
+    delegate: `${m.size} subagente${m.size > 1 ? 's' : ''}${m.parallel ? ' em paralelo' : ''}`,
+    navigation: `${m.size} passos de exploração`,
+  }[m.kind];
+  let btn = null;
+  if (!entry) {
+    btn = h('button', { class: 'narrate', title: `Pede ao Claude um cartão explicando ${meta.what}` }, 'explicar');
+    btn.run = () => callNarrator({ turn: turnN, moment: m.id }, 'moment', key, slot, btn, renderMomentCard, meta.what);
+    btn.addEventListener('click', (e) => { e.stopPropagation(); btn.run(); });
+  }
+  return h('div', { class: `moment mk-${m.kind}`, id: `m-${turnN}-${m.id}` },
+    h('div', { class: 'mh' },
+      h('b', {}, `${meta.icon} ${meta.title}`),
+      m.kind === 'decision' ? h('span', { class: 'ml' }, m.label) : h('code', {}, m.label),
+      h('span', { class: 'st' }, facts),
+      btn),
+    slot);
+}
+
+const list = (items) => h('ol', {}, items.map((x) => h('li', {}, rich(x))));
+const src = (f) => h('span', { class: `src ${f === 'hipotese' ? 'hyp' : 'agent'}` }, f === 'hipotese' ? 'hipótese' : 'dito pelo agente');
+
+export function renderMomentCard(e) {
+  const c = e.card;
+  const rows = {
+    debug: () => [
+      ['Sintoma', rich(c.sintoma)],
+      [h('span', {}, 'Hipóteses ', src(c.hipoteseFonte)), list(c.hipoteses)],
+      ['Evidência', rich(c.evidencia)],
+      ['Correção', rich(c.correcao)],
+      ['Confirmação', rich(c.confirmacao)],
+      ['Lição', h('b', {}, rich(c.licao))],
+    ],
+    decision: () => [
+      ['Contexto', rich(c.contexto)],
+      [h('span', {}, 'Decisão ', src(c.fonte)), rich(c.decisao)],
+      ['Alternativas', list(c.alternativas)],
+      ['Consequências', rich(c.consequencias)],
+    ],
+    delegate: () => [
+      ['Resumo', rich(c.resumo)],
+      ['Tarefas', h('ol', {}, c.tarefas.map((t) => h('li', {}, h('b', {}, t.subagente), ': ', rich(t.tarefa), h('div', { class: 'back' }, '↩ ', rich(t.voltou)))))],
+      [h('span', {}, 'Por que delegar ', src(c.porQueFonte)), rich(c.porQueDelegar)],
+      ['Como usou', rich(c.comoUsou)],
+    ],
+    navigation: () => [
+      [h('span', {}, 'Estratégia ', src(c.porQueFonte)), rich(c.estrategia)],
+      ['Roteiro', h('ol', {}, c.roteiro.map((r) => h('li', {}, h('code', {}, r.alvo), ' ', rich(r.papel))))],
+      ['Descobriu', rich(c.oQueDescobriu)],
+    ],
+  }[e.kind]?.() ?? [];
+  return h('div', { class: `card mcard mk-${e.kind}`, id: `c-${e.turn}-${e.moment}` },
+    e.kind === 'decision' ? h('p', { class: 'what' }, h('b', {}, 'ADR · '), rich(c.titulo)) : null,
+    h('dl', {}, rows.flatMap(([dt, dd]) => [h('dt', {}, dt), h('dd', {}, dd)])),
+    h('div', { class: 'q' }, h('b', {}, 'Pergunta'), ' ', rich(c.pergunta)),
+    concepts(c.conceitos),
+    e.grounding && !e.grounding.ok
+      ? h('p', { class: 'warn' }, `⚠ O cartão cita o que não aparece no momento: ${e.grounding.unsupported.join(', ')}`)
+      : null,
+    h('footer', {}, `${e.model} · ${e.engine === 'cli' ? 'plano Claude' : usd(e.usd ?? 0)}${e.cached ? ' · do cache' : ''}`));
+}
+
+function concepts(list) {
+  return list?.length
+    ? h('ul', { class: 'concepts' }, list.map((k) => h('li', {}, h('b', {}, k.termo), ' ', rich(k.definicao))))
+    : null;
+}
+
+// ── turn summary and glossary ────────────────────────────────────────
+
+const summaries = new Map(); // turnN -> { turn, el }
+
+/** Cards of a turn, in page order: blocks first, then moments. */
+function turnCards(t) {
+  const out = [];
+  t.blocks.forEach((_, bi) => { const e = state.cards[`${t.n}:${bi}`]; if (e) out.push({ e, anchor: `c-${t.n}-b${bi}` }); });
+  for (const m of t.moments ?? []) { const e = state.cards[`${t.n}:${m.id}`]; if (e) out.push({ e, anchor: `c-${t.n}-${m.id}`, kind: m.kind }); }
+  return out;
+}
+
+/** Glossary of a turn: each term once, with its definition and where it came from. */
+export function glossary(t) {
+  const terms = new Map();
+  for (const { e, anchor } of turnCards(t)) {
+    for (const k of e.card.conceitos ?? []) {
+      const key = k.termo.trim().toLowerCase();
+      if (!terms.has(key)) terms.set(key, { ...k, anchor });
+    }
+  }
+  return [...terms.values()].sort((a, b) => a.termo.localeCompare(b.termo, 'pt'));
+}
+
+const PRIORITY = ['debug', 'decision', 'delegate', 'navigation'];
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+export function turnSummary(t) {
+  const el = h('aside', { class: 'tsum', id: `sum-${t.n}` });
+  summaries.set(t.n, { t, el });
+  fillSummary(t, el);
+  return el;
+}
+
+function refreshSummary(turnN) {
+  const s = summaries.get(turnN);
+  if (!s) return;
+  fillSummary(s.t, s.el);
+  // mark the new terms in the agent's text of this turn
+  const terms = termIndex(s.t);
+  for (const say of document.querySelectorAll(`#t${turnN} .say`)) {
+    const who = say.querySelector('.who');
+    const text = say.dataset.text ?? (say.dataset.text = say.textContent.slice(who?.textContent.length ?? 0));
+    say.replaceChildren(who, ...markTerms(text, terms));
+  }
+}
+
+function fillSummary(t, el) {
+  const ms = t.moments ?? [];
+  const count = (k) => ms.filter((m) => m.kind === k).length;
+  const gl = glossary(t);
+  const cards = turnCards(t);
+  const best = cards.filter((c) => c.kind).sort((a, b) => PRIORITY.indexOf(a.kind) - PRIORITY.indexOf(b.kind))[0] ?? cards[0];
+  const parts = [
+    gl.length ? plural(gl.length, 'conceito', 'conceitos') : null,
+    count('debug') ? plural(count('debug'), 'caso de debug', 'casos de debug') : null,
+    count('decision') ? plural(count('decision'), 'decisão', 'decisões') : null,
+    count('delegate') ? plural(count('delegate'), 'delegação', 'delegações') : null,
+    count('navigation') ? plural(count('navigation'), 'navegação', 'navegações') : null,
+  ].filter(Boolean);
+  if (!parts.length) parts.push('nenhum momento-chave encontrado');
+  el.replaceChildren(
+    h('div', { class: 'sh' }, h('b', {}, 'NESTA TAREFA'), ' ', parts.join(' · ')),
+    best ? h('div', { class: 'q' }, h('b', {}, 'Para pensar'), ' ', rich(best.e.card.pergunta), ' ',
+      h('a', { href: `#${best.anchor}` }, '→ cartão')) : null,
+    gl.length
+      ? h('details', { class: 'gloss' }, h('summary', {}, `Glossário (${gl.length})`),
+        h('dl', {}, gl.flatMap((k) => [
+          h('dt', {}, h('a', { href: `#${k.anchor}`, title: 'ir ao trecho de onde veio' }, k.termo)),
+          h('dd', {}, rich(k.definicao)),
+        ])))
+      : h('p', { class: 'note' }, cards.length ? '' : 'Narre o turno para ver os conceitos e o glossário.'),
+  );
+}
+
+/** Terms known for a turn, for inline marks in the agent's text. */
+export function termIndex(t) {
+  // "GitHub Pages (branch de origem)" is found in the text as "GitHub Pages"
+  return glossary(t)
+    .map((k) => ({ ...k, match: k.termo.replace(/\s*\([^)]*\)\s*$/, '').trim() }))
+    .filter((k) => k.match.length >= 3 && k.match.length <= 40);
+}
+
+/** The agent's text with glossary terms marked (first time each). */
+export function markTerms(text, terms) {
+  if (!terms.length) return [text];
+  const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp(`(?<![\\p{L}\\d])(${terms.map((k) => esc(k.match ?? k.termo)).join('|')})(?![\\p{L}\\d])`, 'giu');
+  const byKey = new Map(terms.map((k) => [(k.match ?? k.termo).toLowerCase(), k]));
+  const seen = new Set();
+  const out = [];
+  let last = 0;
+  for (const m of text.matchAll(re)) {
+    const k = byKey.get(m[1].toLowerCase());
+    if (!k || seen.has(k)) continue;
+    seen.add(k);
+    out.push(text.slice(last, m.index),
+      h('a', { class: 'term', href: `#${k.anchor}`, title: `${k.termo}: ${k.definicao}` }, m[1]));
+    last = m.index + m[1].length;
+  }
+  out.push(text.slice(last));
+  return out;
 }

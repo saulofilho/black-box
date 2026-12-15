@@ -1,5 +1,5 @@
 import { activeMs, clock, date, duration, h, LABEL, legend, phaseBar } from './lib/dom.js';
-import { blockCard, loadCards, narrateButton, narrateTurnButton, narratorStatus } from './cards.js';
+import { blockCard, loadCards, markTerms, momentBox, narrateButton, narrateTurnButton, narratorStatus, termIndex, turnSummary } from './cards.js';
 import { renderDetail } from './detail.js';
 import { timeAxis, turnTimes } from './lib/track.js';
 
@@ -72,6 +72,7 @@ function renderTurn(t) {
 
   if (t.steps.length) sec.append(renderTrack(t));
   sec.append(renderFlow(t));
+  if (t.blocks.length) sec.append(turnSummary(t));
   if (t.blocks.length) sec.querySelector('header').append(narrateTurnButton(t.n, sec));
   return sec;
 }
@@ -147,42 +148,40 @@ function openStep(stepId) {
 
 function renderFlow(t) {
   const out = h('div', { class: 'blocks' });
-  let ti = 0;
+  const terms = termIndex(t);
+  const moments = t.moments ?? [];
+  const decisions = new Map(moments.filter((m) => m.kind === 'decision').map((m) => [m.text, m]));
   const shown = new Set();
+  let ti = 0;
   const textsUpTo = (idx) => {
-    while (ti < t.texts.length && t.texts[ti].at <= idx) out.append(renderSay(t.texts[ti++]));
-  };
-  for (const b of t.blocks) {
-    const first = b.steps[0];
-    const last = b.steps.at(-1);
-    textsUpTo(first);
-    if (b.phase === 'debug') {
-      for (const [i, d] of t.debug.entries()) {
-        if (!shown.has(i) && d.start >= first && d.start <= last) { out.append(renderDebug(d, t)); shown.add(i); }
-      }
+    while (ti < t.texts.length && t.texts[ti].at <= idx) {
+      out.append(renderSay(t.texts[ti], terms));
+      const d = decisions.get(ti);
+      if (d) { out.append(momentBox(t.n, d)); shown.add(d.id); }
+      ti++;
     }
-    out.append(renderBlock(b, t, t.blocks.indexOf(b)));
-  }
+  };
+  t.blocks.forEach((b, bi) => {
+    textsUpTo(b.steps[0]);
+    // debug cases, delegation and navigation open the block they belong to
+    for (const m of moments) {
+      if (m.kind !== 'decision' && m.block === bi && !shown.has(m.id)) { out.append(momentBox(t.n, m)); shown.add(m.id); }
+    }
+    out.append(renderBlock(b, t, bi));
+  });
   textsUpTo(Infinity);
   if (!t.steps.length && !t.texts.length) out.append(h('p', { class: 'empty' }, 'Sem ferramentas nem resposta neste turno.'));
   return out;
 }
 
-function renderSay(x) {
+function renderSay(x, terms = []) {
   const long = x.text.length > 600;
   const el = h('div', { class: `say ${x.decision ? 'decision' : ''} ${long ? 'long' : ''}` },
-    h('span', { class: 'who' }, x.decision ? 'agente · decisão' : 'agente'), x.text);
+    h('span', { class: 'who' }, x.decision ? 'agente · decisão' : 'agente'), ...markTerms(x.text, terms));
   if (long) el.addEventListener('click', () => el.classList.remove('long'), { once: true });
   return el;
 }
 
-function renderDebug(d, t) {
-  const n = t.steps.slice(d.start, d.end + 1).filter((x) => x.phase !== 'meta').length;
-  return h('div', { class: 'dcard' },
-    h('b', {}, '⚑ DEBUG'),
-    h('code', {}, d.symptom || '(sem saída)'),
-    h('span', { class: 'st' }, `${d.resolved ? 'resolvido' : 'em aberto'} · ${n} passos`));
-}
 
 function renderBlock(b, t, bi) {
   const steps = b.steps.map((i) => t.steps[i]);
@@ -239,3 +238,4 @@ function splitDesc(desc = '') {
   const i = desc.indexOf(' ');
   return i < 0 ? [desc] : [desc.slice(0, i), desc.slice(i + 1)];
 }
+

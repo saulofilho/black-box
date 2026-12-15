@@ -5,8 +5,8 @@ the work the way an engineer would see it: which phase the agent was in, what
 it read before changing anything, where things broke and how they got fixed,
 and what it handed off to subagents.
 
-The full plan is in [PLAN.md](PLAN.md) (in Portuguese). **Status: phases 0, 1
-and 2 are done.** The narrator's evaluation (20 real blocks from 18 sessions
+The full plan is in [PLAN.md](PLAN.md) (in Portuguese). **Status: phases 0 to 3
+are done.** The narrator's evaluation (20 real blocks from 18 sessions
 across all six phases) passed: 0 grounding warnings and 20/20 cards approved
 on review. The parser, the timeline and the replay use no AI:
 everything they show comes straight from the transcript. The narrator is the
@@ -90,7 +90,8 @@ Open <http://localhost:9043>. The server listens on `127.0.0.1` only.
 
 The page's API (`/api/sessions`, `/api/session/<id>`,
 `/api/session/<id>/step/<step>`, `/api/session/<id>/cards`) returns JSON and
-accepts only session ids, never file paths.
+accepts only session ids, never file paths. `POST
+/api/session/<id>/moment` narrates one key moment.
 
 ## Narrator (phase 2)
 
@@ -161,6 +162,36 @@ repository. You mark each card *correct*, *useful* and *invented*, and
 node scripts/eval-narrator.js --dry-run
 ```
 
+## Key moments (phase 3)
+
+Some stretches of a turn teach more than a block does. The parser finds four
+kinds of key moment without AI (`src/moments.js`), and each gets its own box
+in the flow and its own card on request (`src/moment-cards.js`):
+
+| Moment | Found when | The card explains |
+|---|---|---|
+| ⚑ Debug case | a test or build fails until one passes again | symptom → hypotheses → evidence → fix → confirmation, and the lesson |
+| ◆ Decision | the agent chooses in its own words ("optei", "vou usar X em vez de Y") | an ADR: context, decision, alternatives, consequences |
+| ⇉ Delegation | one or more subagents start (together = in parallel) | what each one did, what came back, why delegate, how it was used |
+| ⌕ Navigation | 4+ exploring steps in a row | the strategy, the route in order, what it found |
+
+A decision needs the agent speaking in the first person. Quoting "em vez de"
+does not count, a description without a first-person verb does not count,
+and a turn shows at most 3 decisions. Across 76 real sessions, the parser
+finds 60 debug cases, 50 decisions, 37 delegations and 316 navigations.
+
+Each moment card has the same rules as a block card. The model gets only
+what the parser extracted, the "why" is marked as said by the agent or as a
+hypothesis, cards are cached and checked for grounding, and nothing is
+called without a click. **narrar turno** now narrates the blocks and then the
+moments.
+
+**Turn summary:** at the end of each turn, "NESTA TAREFA: 4 conceitos · 1
+caso de debug · …", a question to think about (taken from the most telling
+card), and a **glossary** of the turn's concepts. Each term links to the
+card it came from, and the first time a term appears in the agent's text it
+is underlined, with its definition on hover.
+
 **Server security:** the `POST` that narrates requires a custom header. That
 way a page on another site cannot spend money on your behalf: the browser
 would send a preflight request, and the server never answers it.
@@ -221,6 +252,9 @@ npm test
 - `test/narrator.test.js`: payload, redaction, the card schema, refusals and
   cut-off replies, the cache, the daily limit and grounding, all with a fake
   client (no network, no cost).
+- `test/moments.test.js`: decision detection, the key moments found in
+  the fixtures, moment payloads (size, no personal data, subagent reports),
+  moment cards with their own schemas, and grounding across card kinds.
 - `test/fixtures.test.js`: three real sessions, cut and anonymized:
   `exploracao` (reads 9+ things before changing anything), `debug` (a GPU
   test fails and passes again) and `subagentes` (three Explore subagents in
@@ -245,7 +279,9 @@ reader uses only `user`, `assistant`, `custom-title` and `agent-name` records
 and ignores everything else (`api-request*`, `data-flow-records`,
 `file-history-*`, `cost-state`…). Malformed lines are counted and skipped.
 Subagents are linked to the step that started them through the `toolUseId`
-in `agent-*.meta.json`.
+in `agent-*.meta.json`. Newer subagents return their report through a
+`SubagentHandback` call rather than a final text; the reader takes the
+report from there.
 
 Checked on 2026-12-14 against 74 real sessions (17,709 steps): every one was
 read without errors.

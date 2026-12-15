@@ -8,7 +8,16 @@ const FILE = /(?<![\w/.-])((?:[\w.-]+\/)*[\w-]+\.(?:[cm]?[jt]sx?|py|rb|go|rs|c|h
 
 /** Tokens in the card that should exist in the payload. */
 export function mentions(card) {
-  const text = [card.oQueFez, card.tecnica, card.principio, card.porque, card.pergunta].join('\n');
+  // every prose field of any card kind; concepts are definitions, not steps
+  const parts = [];
+  const visit = (v, key) => {
+    if (key === 'conceitos') return;
+    if (typeof v === 'string') parts.push(v);
+    else if (Array.isArray(v)) v.forEach((x) => visit(x));
+    else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) visit(x, k);
+  };
+  visit(card);
+  const text = parts.join('\n');
   const out = new Set();
   for (const m of text.matchAll(CODE)) out.add(m[1].trim());
   for (const m of text.matchAll(FILE)) out.add(m[1]);

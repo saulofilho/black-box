@@ -176,6 +176,7 @@ export async function loadSession(file, opts = {}) {
         model: sub.meta.pickedEffortModel ?? null,
         steps: s.steps,
         texts: s.texts,
+        report: s.report,
       };
     }
   }
@@ -186,8 +187,11 @@ export async function loadSession(file, opts = {}) {
 export function buildSubagent(records) {
   const flat = records.map((r) => (r.type === 'user' ? { ...r, isSidechain: false, isMeta: true } : r));
   const s = buildSession(flat);
-  return {
-    steps: s.turns.flatMap((t) => t.steps),
-    texts: s.turns.flatMap((t) => t.texts),
-  };
+  const steps = s.turns.flatMap((t) => t.steps);
+  const texts = s.turns.flatMap((t) => t.texts);
+  // Newer subagents hand their report back through a SubagentHandback
+  // call instead of a final text; older ones end with the text.
+  const handback = steps.findLast((x) => x.tool === 'SubagentHandback');
+  const report = typeof handback?.input?.message === 'string' ? handback.input.message : texts.at(-1)?.text ?? '';
+  return { steps, texts, report };
 }

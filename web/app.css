@@ -221,14 +221,44 @@ pre.code.err { border-color: #5a2a30; }
 .say.long { max-height: 9em; overflow: hidden; position: relative; cursor: pointer; }
 .say.long::after { content: 'mostrar tudo'; position: absolute; right: 0; bottom: 0; padding: 2em 8px 0 3em; font-size: 11px; color: var(--muted); background: linear-gradient(transparent, var(--bg) 60%); }
 
-/* debug card */
-.dcard {
-  display: flex; gap: 12px; align-items: baseline; padding: 8px 12px; border-radius: var(--r);
-  border: 1px solid #5a2a30; background: rgba(255, 77, 94, .07); font-size: 13px;
+/* key moments (phase 3): debug case, decision, delegation, navigation */
+.moment {
+  --mc: var(--debug);
+  border: 1px solid color-mix(in srgb, var(--mc) 38%, #1a1c1f); border-radius: var(--r);
+  background: color-mix(in srgb, var(--mc) 6%, transparent);
 }
-.dcard b { color: var(--debug); font: 700 11px var(--mono); letter-spacing: .1em; }
-.dcard code { font: 12px var(--mono); overflow-wrap: anywhere; }
-.dcard .st { margin-left: auto; font: 11px var(--mono); color: var(--muted); white-space: nowrap; }
+.moment.mk-decision { --mc: var(--plan); }
+.moment.mk-delegate { --mc: var(--delegate); }
+.moment.mk-navigation { --mc: var(--explore); }
+.moment .mh { display: flex; gap: 12px; align-items: baseline; padding: 8px 12px; font-size: 13px; }
+.moment .mh b { color: var(--mc); font: 700 11px var(--mono); letter-spacing: .1em; white-space: nowrap; }
+.moment .mh code { font: 12px var(--mono); overflow-wrap: anywhere; }
+.moment .mh .ml { color: #c9c6bf; overflow-wrap: anywhere; }
+.moment .mh .st { margin-left: auto; font: 11px var(--mono); color: var(--muted); white-space: nowrap; }
+.moment .cslot:not(:empty) { padding: 0 12px 12px; }
+.mcard ol { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.mcard .back { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+.mcard .what b { font: 700 11px var(--mono); letter-spacing: .08em; color: var(--plan); }
+
+/* turn summary + glossary */
+.tsum { margin-top: 14px; padding: 10px 14px; border: 1px dashed var(--line); border-radius: var(--r); font-size: 13px; }
+.tsum .sh { font: 12px var(--mono); color: var(--muted); }
+.tsum .sh b { color: var(--orange); letter-spacing: .1em; font-size: 11px; }
+.tsum .q { margin: 8px 0 0; padding: 8px 12px; border-radius: 4px; background: rgba(232, 197, 71, .08); border-left: 2px solid var(--plan); }
+.tsum .q b { font: 700 10.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--plan); }
+.tsum a { color: var(--explore); text-decoration: none; }
+.tsum .note { margin: 8px 0 0; color: var(--faint); font-size: 12px; }
+.tsum .note:empty { display: none; }
+.gloss { margin-top: 8px; }
+.gloss summary { cursor: pointer; font: 12px var(--mono); color: var(--muted); }
+.gloss dl { display: grid; grid-template-columns: minmax(120px, 220px) 1fr; gap: 4px 14px; margin: 8px 0 0; }
+.gloss dt { font: 12px var(--mono); }
+.gloss dd { margin: 0; color: #c9c6bf; }
+.card code, .gloss code { font: 12px var(--mono); padding: 1px 4px; border-radius: 3px; background: #0d0e10; border: 1px solid var(--line); }
+
+/* glossary terms inside the agent's text */
+a.term { color: inherit; text-decoration: underline dotted var(--explore); text-underline-offset: 3px; }
+a.term:hover { color: var(--explore); }
 
 /* subagent inside a step */
 .sub { margin: 8px 0; border: 1px solid #3d2a52; border-radius: var(--r); background: rgba(199, 125, 255, .05); }
@@ -274,6 +304,8 @@ button.narrate:disabled { opacity: .6; cursor: default; }
 
 @media (max-width: 860px) {
   .card dl { grid-template-columns: 1fr; }
+  .gloss dl { grid-template-columns: 1fr; }
+  .moment .mh { flex-wrap: wrap; }
   .layout { grid-template-columns: 1fr; }
   .side { display: none; }
   .main { padding: 20px 16px 80px; }

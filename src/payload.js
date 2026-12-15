@@ -106,7 +106,7 @@ export function stepView(step, cwd) {
       descricao: cut(s.description, 200),
       passos: s.steps.length,
       primeirosPassos: s.steps.slice(0, LIMITS.subSteps).map((x) => scrub(describeStep(x, cwd)) + (x.failed ? ' ✗' : '')),
-      relatorio: cut(s.texts.at(-1)?.text, LIMITS.subReport),
+      relatorio: cut(s.report ?? s.texts.at(-1)?.text, LIMITS.subReport),
     };
   }
   return v;

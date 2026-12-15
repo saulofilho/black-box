@@ -108,8 +108,8 @@ function subagent(st) {
     box.append(h('div', { class: 'srow', title: LABEL[x.phase] },
       h('i', { class: `ph-${x.phase}` }), `${x.desc}${x.failed ? ' ✗' : ''}`));
   }
-  const final = sub.texts.at(-1);
-  if (final) box.append(h('div', { class: 'say final' }, h('span', { class: 'who' }, 'relatório do subagente'), final.text));
+  const final = sub.report ?? sub.texts.at(-1)?.text;
+  if (final) box.append(h('div', { class: 'say final' }, h('span', { class: 'who' }, 'relatório do subagente'), final));
   out.push(box);
   return out;
 }
