@@ -5,9 +5,10 @@ the work the way an engineer would see it: which phase the agent was in, what
 it read before changing anything, where things broke and how they got fixed,
 and what it handed off to subagents.
 
-The full plan is in [PLAN.md](PLAN.md) (in Portuguese). **Status: phases 0 and
-1 are done. Phase 2 (the narrator) is built, and its evaluation is waiting for
-its first real run.** The parser, the timeline and the replay use no AI:
+The full plan is in [PLAN.md](PLAN.md) (in Portuguese). **Status: phases 0, 1
+and 2 are done.** The narrator's evaluation (20 real blocks from 18 sessions
+across all six phases) passed: 0 grounding warnings and 20/20 cards approved
+on review. The parser, the timeline and the replay use no AI:
 everything they show comes straight from the transcript. The narrator is the
 only part that calls Claude, and only when you ask it to.
 

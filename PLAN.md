@@ -151,7 +151,12 @@ Cada fase termina com algo usável, com testes e explicado no README.
 - **Pronto quando:** dá para rever uma sessão e entender a sequência sem abrir o
   JSONL.
 
-### Fase 2: narrador (construído; avaliação pendente da primeira rodada real)
+### Fase 2: narrador ✅
+
+Feito em 2026-12-15: motor `claude -p` no plano Claude (API como alternativa);
+avaliação com 20 blocos de 18 sessões e das seis fases, 0 avisos de ancoragem,
+aprovada pelo usuário (20/20).
+
 - O prompt recebe um bloco estruturado (fase, passos, diffs cortados,
   resultados) e devolve um JSON validado: `oQueFez`, `técnica`, `princípio`,
   `pergunta`, `conceitos[]`.
