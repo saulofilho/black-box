@@ -422,3 +422,19 @@ button.narrate:disabled { opacity: .6; cursor: default; }
 .pred .ctx { color: var(--muted); font-size: 12.5px; }
 .study h2.sec { font: 600 12px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: 28px 0 12px; }
 .block.hidden-pred .bh .narrate { display: none; }
+.level-select select { font: 12px var(--mono); color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: 4px; padding: 2px 6px; }
+.card footer .narrate { margin-left: 6px; }
+/* week */
+.weeknav { display: flex; gap: 8px; margin: -6px 0 8px; }
+.weeknav .narrate { margin: 0; }
+.week-phases { margin: 0 0 16px; }
+.week-phases .pbar { margin-bottom: 8px; }
+.week-sessions, .week-concepts { list-style: none; padding: 0; margin: 0 0 12px; }
+.week-sessions li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.week-sessions a, .week-concepts a { color: var(--text); text-decoration: none; }
+.week-sessions a:hover, .week-concepts a:hover { color: var(--explore); }
+.week-sessions .pj, .week-concepts .pj { font: 12px var(--mono); color: var(--muted); white-space: nowrap; }
+.week-concepts { columns: 2 220px; column-gap: 24px; }
+.week-concepts li { padding: 3px 0; break-inside: avoid; }
+.study p.muted { color: var(--muted); }
+.card footer a { color: var(--explore); }

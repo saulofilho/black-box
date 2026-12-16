@@ -224,7 +224,13 @@ chama o modelo, e só com clique.
   projetos e com links para os blocos. Mostra também lacunas: conceitos comuns
   que você nunca viu.
 
-### Fase 6: níveis e acabamento
+### Fase 6: níveis e acabamento ✅
+
+Feito em 2026-12-16: seletor de nível no cabeçalho da sessão (júnior define cada
+termo; sênior só decisões, trade-offs e riscos), salvo em `settings.json`, com chave
+de cache própria por nível (pleno mantém a antiga); resumo semanal em `/week` e
+`black-box week`; exportar caso de debug ou decisão em Markdown ou HTML (botão no
+cartão e `black-box export`); GIFs do replay e da revisão no README.
 - Níveis júnior / pleno / sênior mudam a profundidade da narração (sênior só
   comenta decisões e trade-offs).
 - Resumo semanal.

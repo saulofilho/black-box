@@ -3,6 +3,7 @@
 // Cards are cached by payload hash, so a block is paid for once.
 
 import { spawn } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -21,6 +22,48 @@ export const DAILY_CALLS = Number(process.env.BLACK_BOX_DAILY_CALLS ?? 300);
 // 'cli': the Claude Code command line (`claude -p`), on your Claude plan.
 // 'api': the Anthropic SDK, billed per token to a Console account.
 export const ENGINE = process.env.BLACK_BOX_ENGINE ?? 'cli';
+
+// ── reader level (phase 6) ───────────────────────────────────────────
+// júnior explains the basics, sênior only decisions and trade-offs.
+// "pleno" is the original prompt and keeps the original cache keys.
+
+export const LEVELS = ['junior', 'pleno', 'senior'];
+export const LEVEL_NAMES = { junior: 'júnior', pleno: 'pleno', senior: 'sênior' };
+export const LEVEL_NOTES = {
+  junior: `Nível do leitor: júnior. Escreva para alguém no começo da carreira:
+- defina cada termo técnico na primeira vez que ele aparecer, com palavras simples;
+- diga por que o passo importa, não só o que ele faz;
+- prefira frases curtas a jargão;
+- nos conceitos, inclua também os básicos (até 4).`,
+  pleno: '',
+  senior: `Nível do leitor: sênior. Quem lê já sabe o que um comando, um teste ou um diff fazem:
+- não explique o óbvio; vá direto às decisões, aos trade-offs, às alternativas que ficaram de fora, aos riscos e ao que um revisor questionaria;
+- se o trecho não tem decisão nem trade-off, diga isso em uma frase em cada campo, sem inflar;
+- nos conceitos, só os não triviais (1 ou 2).`,
+};
+
+const settingsFile = () => join(DATA_DIR, 'settings.json');
+function readSettings() {
+  try { return JSON.parse(readFileSync(settingsFile(), 'utf8')); } catch { return {}; }
+}
+let level = LEVELS.includes(process.env.BLACK_BOX_LEVEL) ? process.env.BLACK_BOX_LEVEL
+  : LEVELS.includes(readSettings().level) ? readSettings().level : 'pleno';
+
+export const currentLevel = () => level;
+
+/** Changes the reader level and keeps it in ~/.black-box/settings.json. */
+export async function setLevel(next) {
+  if (!LEVELS.includes(next)) throw new Error(`nível inválido: ${next}`);
+  level = next;
+  await mkdir(DATA_DIR, { recursive: true });
+  await writeFile(settingsFile(), JSON.stringify({ ...readSettings(), level }));
+  return level;
+}
+
+/** Prompt version for a level: pleno keeps the old one, so old cards stay valid. */
+export const levelVersion = (base, lv = level) => (lv === 'pleno' ? base : `${base}:${lv}`);
+/** A system prompt with the level's note appended. */
+export const withLevel = (system, lv = level) => (LEVEL_NOTES[lv] ? `${system}\n\n${LEVEL_NOTES[lv]}` : system);
 
 // USD per million tokens (input, output). Thinking is billed as output.
 const PRICES = {
@@ -210,9 +253,9 @@ async function addSpend(usd) {
 }
 
 /** Hash of a block, as the cache and the page know it. */
-export function blockKey(session, ti, bi, model = MODEL) {
+export function blockKey(session, ti, bi, model = MODEL, lv = level) {
   const payload = blockPayload(session, ti, bi);
-  return { payload, hash: payloadHash(payload, PROMPT_VERSION, model) };
+  return { payload, hash: payloadHash(payload, levelVersion(PROMPT_VERSION, lv), model), level: lv };
 }
 
 /**
@@ -221,8 +264,9 @@ export function blockKey(session, ti, bi, model = MODEL) {
  */
 export async function narrateBlock(session, ti, bi, opts) {
   const model = opts.model ?? MODEL;
-  const { payload, hash } = blockKey(session, ti, bi, model);
-  return runJob(session.id, { payload, hash, meta: { turn: ti + 1, block: bi } }, { ...opts, model });
+  const lv = opts.level ?? level;
+  const { payload, hash } = blockKey(session, ti, bi, model, lv);
+  return runJob(session.id, { payload, hash, meta: { turn: ti + 1, block: bi, level: lv } }, { ...opts, model, system: withLevel(opts.system ?? SYSTEM, lv) });
 }
 
 /**

@@ -9,6 +9,8 @@ becomes a short card with the technique, the principle and the why.
 **Site:** <https://saulofilho.github.io/black-box/> · **Plan:**
 [PLAN.md](PLAN.md) (in Portuguese)
 
+![Replay of a session: a debug case explained step by step](docs/img/replay.gif)
+
 ## Why
 
 An agent working in your repository is a free, very long pairing session, but
@@ -20,7 +22,7 @@ not from a made-up example.
 
 ## Status
 
-Phases 0 to 5 of the [PLAN](PLAN.md) are done:
+All six phases of the [PLAN](PLAN.md) are done:
 
 | Phase | What it gives you |
 |---|---|
@@ -30,9 +32,7 @@ Phases 0 to 5 of the [PLAN](PLAN.md) are done:
 | 3 · Key moments | debug cases, decisions (ADR), delegations, navigation, turn summary, glossary |
 | 4 · Live | follows the session you are in and narrates each block seconds after it closes |
 | 5 · Practice | answer the questions, predict a block, flashcards with SM-2, a concept atlas with gaps |
-
-Still to come: **phase 6** (junior / mid / senior depth, a weekly summary,
-exporting a case as a page).
+| 6 · Levels and finish | junior / mid / senior narration, a weekly summary, export a case as a page |
 
 The parser, the timeline and the replay use no AI: everything they show comes
 straight from the transcript. The narrator is the only part that calls Claude,
@@ -90,6 +90,12 @@ node bin/black-box.js show 9f2137a3 --turn 4 --steps
   - `--steps`: one step per line, with its time.
   - `--turn N`: only turn N.
   - `--json`: the analyzed session as JSON.
+- `week [N]` prints the weekly summary (this week, or N weeks back);
+  `--json` gives the data.
+- `export <id> <turn> <moment>` writes a narrated debug case or decision as
+  Markdown, or as one HTML page with `--html`; `--out file` (or `--out dir/`)
+  saves it. The moment id is the one in the replay's anchors, such as
+  `debug-44`.
 
 Example (the `debug` fixture, a real turn, anonymized):
 
@@ -134,7 +140,7 @@ Open <http://localhost:9043>. The server listens on `127.0.0.1` only.
 
 The page's API (`/api/sessions`, `/api/session/<id>`,
 `/api/session/<id>/step/<step>`, `/api/session/<id>/cards`, `/api/concepts`,
-`/api/review`) returns JSON and accepts only session ids, never file paths.
+`/api/review`, `/api/week`, `/api/settings`) returns JSON and accepts only session ids, never file paths.
 `POST /api/session/<id>/moment` narrates one key moment,
 `POST /api/session/<id>/answer` compares an answer, and
 `POST /api/review/grade` grades a flashcard.
@@ -302,6 +308,8 @@ pane cannot open the replay or render the cards' structure.
 
 ## Practice (phase 5)
 
+![Reviewing a concept: the real steps on the front, the definition behind](docs/img/review.gif)
+
 Cards are only worth something if what they teach sticks. Phase 5 adds four
 ways to practice, all on the local server:
 
@@ -330,6 +338,29 @@ Nothing here calls a model except the tutor, and only when you click. The
 deck lives in `~/.black-box/flashcards.json`; answers go in the card cache.
 Terms are matched without accents, case or parentheticals, so "Cascata CSS
 (CSS cascade)" and "cascata css" are one concept.
+
+## Levels, the week, and exporting (phase 6)
+
+- **Reader level.** The selector in a session's header picks how deep the
+  cards go: **júnior** defines every term and says why each step matters
+  and lists the basics among the concepts; **pleno** is the original
+  narrator; **sênior** skips the obvious and talks only about decisions,
+  trade-offs, alternatives and risks. The choice is kept in
+  `~/.black-box/settings.json` (or set `BLACK_BOX_LEVEL`). Each level has its
+  own cache key, and pleno keeps the old one, so no card is lost: a card
+  written for another level is still shown, with a button to narrate it
+  again at yours.
+- **Weekly summary** (`/week`, or `black-box week`). Sessions, turns, steps
+  and where the time went this week; the cards narrated and the concepts
+  that were new or came back; your answers and flashcard reviews, with what
+  you missed; and the area of the gaps list you have covered least, with
+  three concepts to look for next. Arrows walk back through earlier weeks.
+  No model is called.
+- **Export a case.** Debug and decision cards have *exportar md · html* in
+  their footer. The page is self-contained (no scripts, no external files)
+  and holds the card, the request, the real steps, the concepts, the
+  question and your answers. It is built only from what the narrator
+  received, so it is already redacted.
 
 ## Demo data
 
@@ -361,6 +392,7 @@ come from this demo.
 | `BLACK_BOX_EFFORT` | `medium` | the narrator's effort level |
 | `BLACK_BOX_DAILY_CALLS` | `300` | narrator calls per day, any engine |
 | `BLACK_BOX_DAILY_USD` | `1` | spend per day on the `api` engine |
+| `BLACK_BOX_LEVEL` | `pleno` | reader level: `junior`, `pleno` or `senior` (overrides the saved choice) |
 | `NO_COLOR` | unset | no colors in the terminal |
 
 ## Privacy
@@ -379,7 +411,7 @@ come from this demo.
 ## Project layout
 
 ```
-bin/black-box.js        command line (sessions, show, serve, hooks, narrate)
+bin/black-box.js        command line (sessions, show, serve, week, export, hooks, narrate)
 src/read.js             streaming JSONL reader
 src/session.js          turns, steps, results, subagents
 src/phases.js           kind of each step, phase blocks, debug episodes
@@ -392,6 +424,8 @@ src/grounding.js        checks that cards cite only what is in the block
 src/live.js             live worker
 src/concepts.js         concepts from the cards, SM-2 deck, gaps list
 src/answers.js          the tutor that compares your answer with the agent
+src/week.js             the weekly summary
+src/export.js           a debug case or decision as Markdown or one HTML page
 src/hooks.js            Stop/SubagentStop hook command
 src/api.js, server.js   page data and the local HTTP server (SSE for live)
 web/                    the pages (vanilla JS, no build step)
@@ -468,6 +502,10 @@ npm test
 - `test/study.test.js`: term keys, concepts read from the card cache,
   the gaps list, SM-2 intervals, the review queue, grades, and answers
   compared with the real block (redacted, cached, kept apart from the deck).
+- `test/phase6.test.js`: levels (pleno keeps the old cache keys, the level
+  is saved and reaches the prompt), the weekly summary on injected data,
+  and exports (Markdown, escaped HTML, only narrated debug cases and
+  decisions).
 - `test/fixtures.test.js`: three real sessions, cut and anonymized:
   `exploracao` (reads 9+ things before changing anything), `debug` (a GPU
   test fails and passes again) and `subagentes` (three Explore subagents in

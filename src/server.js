@@ -7,9 +7,11 @@ import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { findStep, getSession, slimStep, toPage } from './api.js';
 import { momentKey, narrateMoment } from './moment-cards.js';
+import { weekSummary } from './week.js';
+import { caseFileName, caseOf, toHtml, toMarkdown } from './export.js';
 import { findMoments } from './moments.js';
 import { checkGrounding } from './grounding.js';
-import { blockKey, DAILY_USD, ENGINE, loadCards, makeClient, MODEL, narrateBlock, NarratorError, spentToday } from './narrator.js';
+import { blockKey, currentLevel, DAILY_USD, ENGINE, LEVELS, loadCards, makeClient, MODEL, narrateBlock, NarratorError, setLevel, spentToday } from './narrator.js';
 import { findSession, listSessions } from './sessions.js';
 import { parseSignal } from './hooks.js';
 import { LiveWorker } from './live.js';
@@ -116,19 +118,31 @@ async function handleStudy(req, res, path, url) {
 }
 
 /** Cached cards of a session, keyed "turn:block" for the page. */
+// The current level's card first; otherwise a card written for another
+// level, marked as such, so changing the level never hides what you have.
+const levelOrder = () => [currentLevel(), ...LEVELS.filter((l) => l !== currentLevel())];
+
+/** The card for a block or moment at the best level available, or null. */
+function cardFor(cards, keyAt) {
+  for (const lv of levelOrder()) {
+    const k = keyAt(lv);
+    const e = k && cards.get(k.hash);
+    if (e) return { e: { ...e, level: e.level ?? lv }, k };
+  }
+  return null;
+}
+
 async function sessionCards(s) {
   const cards = await loadCards(s.id);
   const out = {};
   s.turns.forEach((t, ti) => t.blocks.forEach((_, bi) => {
-    const { payload, hash } = blockKey(s, ti, bi);
-    const e = cards.get(hash);
-    if (e) out[`${ti + 1}:${bi}`] = { ...e, grounding: checkGrounding(e.card, payload) };
+    const hit = cardFor(cards, (lv) => blockKey(s, ti, bi, MODEL, lv));
+    if (hit) out[`${ti + 1}:${bi}`] = { ...hit.e, grounding: checkGrounding(hit.e.card, hit.k.payload) };
   }));
   s.turns.forEach((t, ti) => {
     for (const mo of findMoments(t)) {
-      const k = momentKey(s, ti, mo.id);
-      const e = k && cards.get(k.hash);
-      if (e) out[`${ti + 1}:${mo.id}`] = { ...e, grounding: checkGrounding(e.card, k.payload) };
+      const hit = cardFor(cards, (lv) => momentKey(s, ti, mo.id, MODEL, lv));
+      if (hit) out[`${ti + 1}:${mo.id}`] = { ...hit.e, grounding: checkGrounding(hit.e.card, hit.k.payload) };
     }
   });
   return out;
@@ -208,6 +222,18 @@ export async function handle(req, res) {
   const path = url.pathname;
   if (path.startsWith('/api/live')) return handleLive(req, res, path);
   if (path === '/api/concepts' || path.startsWith('/api/review')) return handleStudy(req, res, path, url);
+  if (path === '/api/week') {
+    const offset = Math.max(0, Math.min(52, Number(url.searchParams.get('offset') ?? 0) | 0));
+    return send(res, 200, await weekSummary({ offset }));
+  }
+  if (path === '/api/settings') {
+    if (req.method === 'GET') return send(res, 200, { level: currentLevel(), levels: LEVELS });
+    if (req.method !== 'POST') return send(res, 405, { error: 'método não permitido' });
+    if (req.headers['x-black-box'] !== '1') return send(res, 403, { error: 'cabeçalho ausente' });
+    const { level } = await readJson(req);
+    if (!LEVELS.includes(level)) return send(res, 400, { error: 'nível inválido' });
+    return send(res, 200, { level: await setLevel(level) });
+  }
   const a = path.match(/^\/api\/session\/([^/]+)\/answer$/);
   if (a && req.method === 'POST') {
     if (req.headers['x-black-box'] !== '1') return send(res, 403, { error: 'cabeçalho ausente' });
@@ -223,8 +249,8 @@ export async function handle(req, res) {
     // the question asked: the card's, read from the cache; the prediction one is fixed
     let q = 'Antes de ver o bloco: como você faria esta parte?';
     if (mode === 'pergunta') {
-      const k = target.moment != null ? momentKey(s, ti, target.moment) : blockKey(s, ti, target.block);
-      const card = k && (await loadCards(s.id)).get(k.hash)?.card;
+      const all = await loadCards(s.id);
+      const card = cardFor(all, (lv) => (target.moment != null ? momentKey(s, ti, target.moment, MODEL, lv) : blockKey(s, ti, target.block, MODEL, lv)))?.e.card;
       if (!card) return send(res, 409, { error: 'narre o trecho antes de responder a pergunta' });
       q = card.pergunta;
     }
@@ -265,10 +291,34 @@ export async function handle(req, res) {
   }
   if (req.method !== 'GET') return send(res, 405, { error: 'método não permitido' });
 
+  m = path.match(/^\/api\/session\/([^/]+)\/export$/);
+  if (m) {
+    const s = await getSession(await sessionFile(m[1]));
+    const turn = Number(url.searchParams.get('turn'));
+    const moment = url.searchParams.get('moment') ?? '';
+    const format = url.searchParams.get('format') === 'html' ? 'html' : 'md';
+    if (!Number.isInteger(turn) || turn < 1 || turn > s.turns.length) return send(res, 400, { error: 'turno inválido' });
+    try {
+      const c = await caseOf(s, turn - 1, moment);
+      const body = format === 'html' ? toHtml(c) : toMarkdown(c);
+      res.writeHead(200, {
+        'content-type': format === 'html' ? 'text/html; charset=utf-8' : 'text/markdown; charset=utf-8',
+        'content-disposition': `attachment; filename="${caseFileName(c, format)}"`,
+        'cache-control': 'no-store',
+        'x-content-type-options': 'nosniff',
+        'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'",
+      });
+      return res.end(body);
+    } catch (err) {
+      const status = { not_found: 404, kind: 400, not_narrated: 409 }[err.code] ?? 500;
+      return send(res, status, { error: err.message, code: err.code });
+    }
+  }
+
   m = path.match(/^\/api\/session\/([^/]+)\/cards$/);
   if (m) {
     const s = await getSession(await sessionFile(m[1]));
-    return send(res, 200, { model: MODEL, engine: ENGINE, dailyUsd: DAILY_USD, spentToday: await spentToday(), cards: await sessionCards(s), answers: answersOf(await loadCards(s.id)) });
+    return send(res, 200, { model: MODEL, engine: ENGINE, dailyUsd: DAILY_USD, spentToday: await spentToday(), level: currentLevel(), cards: await sessionCards(s), answers: answersOf(await loadCards(s.id)) });
   }
 
   if (path === '/api/sessions') {
@@ -289,6 +339,7 @@ export async function handle(req, res) {
   if (path === '/live') return staticFile(res, 'live.html');
   if (path === '/review') return staticFile(res, 'review.html');
   if (path === '/atlas') return staticFile(res, 'atlas.html');
+  if (path === '/week') return staticFile(res, 'week.html');
   if (/^\/s\/[0-9a-f-]+$/i.test(path)) return staticFile(res, 'session.html');
   if (path.startsWith('/web/')) return staticFile(res, path.slice(5));
   return send(res, 404, { error: 'não encontrado' });

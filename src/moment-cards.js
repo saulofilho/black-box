@@ -3,7 +3,7 @@
 
 import { LABEL } from './phases.js';
 import { findMoments } from './moments.js';
-import { MODEL, payloadHashFor, runJob } from './narrator.js';
+import { currentLevel, levelVersion, MODEL, payloadHashFor, runJob, withLevel } from './narrator.js';
 import { clean, stepView } from './payload.js';
 import { describeStep } from './render.js';
 import { scrub } from './redact.js';
@@ -226,20 +226,21 @@ export function windowEnd(m) {
 }
 
 /** Moment, payload and hash for a moment id of a turn. */
-export function momentKey(session, ti, momentId, model = MODEL) {
+export function momentKey(session, ti, momentId, model = MODEL, lv = currentLevel()) {
   const m = findMoments(session.turns[ti]).find((x) => x.id === momentId);
   if (!m) return null;
   const payload = momentPayload(session, ti, m);
-  return { moment: m, payload, hash: payloadHashFor(payload, `${MOMENT_VERSION}:${m.kind}`, model) };
+  return { moment: m, payload, hash: payloadHashFor(payload, levelVersion(`${MOMENT_VERSION}:${m.kind}`, lv), model), level: lv };
 }
 
 /** Narrates one moment, from cache when possible. */
 export async function narrateMoment(session, ti, momentId, opts) {
   const model = opts.model ?? MODEL;
-  const key = momentKey(session, ti, momentId, model);
+  const lv = opts.level ?? currentLevel();
+  const key = momentKey(session, ti, momentId, model, lv);
   if (!key) throw Object.assign(new Error('momento não encontrado'), { code: 'not_found' });
   const kind = key.moment.kind;
-  return runJob(session.id, { payload: key.payload, hash: key.hash, meta: { turn: ti + 1, moment: momentId, kind } }, {
-    ...opts, model, system: SYSTEMS[kind], schema: SCHEMAS[kind], intro: INTRO[kind],
+  return runJob(session.id, { payload: key.payload, hash: key.hash, meta: { turn: ti + 1, moment: momentId, kind, level: lv } }, {
+    ...opts, model, system: withLevel(SYSTEMS[kind], lv), schema: SCHEMAS[kind], intro: INTRO[kind],
   });
 }

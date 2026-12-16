@@ -4,7 +4,7 @@
 
 import { h } from './lib/dom.js';
 
-const state = { sessionId: null, cards: {}, answers: {}, model: '', engine: 'cli', spentToday: 0, dailyUsd: 0, status: null };
+const state = { sessionId: null, level: 'pleno', cards: {}, answers: {}, model: '', engine: 'cli', spentToday: 0, dailyUsd: 0, status: null };
 
 export async function loadCards(sessionId) {
   state.sessionId = sessionId;
@@ -136,7 +136,7 @@ export function renderCard(e) {
     e.grounding && !e.grounding.ok
       ? h('p', { class: 'warn' }, `⚠ O cartão cita o que não aparece no bloco: ${e.grounding.unsupported.join(', ')}`)
       : null,
-    h('footer', {}, `${e.model} · ${e.engine === 'cli' ? 'plano Claude' : usd(e.usd ?? 0)}${e.cached ? ' · do cache' : ''}`));
+    cardFooter(e, (slot, btn) => callNarrator({ turn: e.turn, block: e.block }, 'narrate', `${e.turn}:${e.block}`, slot, btn, renderCard, 'o bloco')));
 }
 
 // ── key moments (phase 3) ────────────────────────────────────────────
@@ -216,7 +216,46 @@ export function renderMomentCard(e) {
     e.grounding && !e.grounding.ok
       ? h('p', { class: 'warn' }, `⚠ O cartão cita o que não aparece no momento: ${e.grounding.unsupported.join(', ')}`)
       : null,
-    h('footer', {}, `${e.model} · ${e.engine === 'cli' ? 'plano Claude' : usd(e.usd ?? 0)}${e.cached ? ' · do cache' : ''}`));
+    cardFooter(e, (slot, btn) => callNarrator({ turn: e.turn, moment: e.moment }, 'moment', `${e.turn}:${e.moment}`, slot, btn, renderMomentCard, MOMENT[e.kind]?.what ?? 'o momento')));
+}
+
+// ── reader level (phase 6) ───────────────────────────────────────────
+
+export const LEVEL_NAMES = { junior: 'júnior', pleno: 'pleno', senior: 'sênior' };
+
+/** Card footer: model, cost, level, and a way to re-narrate at your level. */
+function cardFooter(e, renarrate) {
+  const lv = e.level ?? 'pleno';
+  const foot = h('footer', {}, `${e.model} · ${e.engine === 'cli' ? 'plano Claude' : usd(e.usd ?? 0)}${e.cached ? ' · do cache' : ''} · nível ${LEVEL_NAMES[lv] ?? lv}`);
+  if (state.sessionId && e.moment && (e.kind === 'debug' || e.kind === 'decision')) {
+    const url = (f) => `/api/session/${encodeURIComponent(state.sessionId)}/export?turn=${e.turn}&moment=${encodeURIComponent(e.moment)}&format=${f}`;
+    foot.append(' · exportar ',
+      h('a', { href: url('md'), download: '', title: 'Baixa o caso em Markdown' }, 'md'), ' ',
+      h('a', { href: url('html'), download: '', title: 'Baixa o caso como uma página HTML' }, 'html'));
+  }
+  if (state.sessionId && lv !== state.level) {
+    const btn = h('button', { class: 'narrate', title: 'Pede um cartão novo, escrito para o seu nível' }, `narrar em nível ${LEVEL_NAMES[state.level]}`);
+    btn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const slot = btn.closest('.cslot');
+      if (slot) renarrate(slot, btn);
+    });
+    foot.append(' ', btn);
+  }
+  return foot;
+}
+
+/** Select for the reader level; changing it reloads the cards. */
+export function levelSelect(onChange) {
+  const sel = h('select', { 'aria-label': 'Nível do leitor', title: 'Profundidade da narração: júnior explica o básico, sênior só decisões e trade-offs' },
+    Object.entries(LEVEL_NAMES).map(([v, name]) => h('option', { value: v, selected: v === state.level }, `nível ${name}`)));
+  sel.addEventListener('change', async () => {
+    sel.disabled = true;
+    const res = await fetch('/api/settings', { method: 'POST', headers: { 'content-type': 'application/json', 'x-black-box': '1' }, body: JSON.stringify({ level: sel.value }) });
+    if (res.ok) { await loadCards(state.sessionId); onChange(); }
+    sel.disabled = false;
+  });
+  return h('label', { class: 'level-select' }, sel);
 }
 
 function concepts(list) {

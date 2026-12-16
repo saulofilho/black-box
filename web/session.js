@@ -1,5 +1,5 @@
 import { activeMs, clock, date, duration, h, LABEL, legend, phaseBar } from './lib/dom.js';
-import { answerBox, blockCard, loadCards, markTerms, momentBox, narrateButton, narrateTurnButton, narratorStatus, termIndex, turnSummary } from './cards.js';
+import { answerBox, blockCard, levelSelect, loadCards, markTerms, momentBox, narrateButton, narrateTurnButton, narratorStatus, termIndex, turnSummary } from './cards.js';
 import { renderDetail } from './detail.js';
 import { timeAxis, turnTimes } from './lib/track.js';
 
@@ -48,7 +48,8 @@ function render() {
             render();
             window.scrollTo(0, y);
           } }),
-          'modo previsão')),
+          'modo previsão'),
+        levelSelect(() => { const y = window.scrollY; render(); window.scrollTo(0, y); })),
       phaseBar(s.phases),
       legend(s.phases)),
     ...s.turns.map(renderTurn),

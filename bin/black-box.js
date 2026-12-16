@@ -13,6 +13,8 @@ uso:
   black-box sessions [--limit N] [--project nome]   lista sessões, mais novas primeiro
   black-box show <id|arquivo.jsonl> [opções]         linha do tempo de uma sessão
   black-box serve [--port 9043] [--live]             replay no navegador (só localhost); --live narra a sessão ativa
+  black-box week [N] [--json]                        resumo da semana (N semanas atrás; 0 = esta)
+  black-box export <id> <turno> <momento> [--html]   exporta um caso de debug ou uma decisão como página
   black-box hooks [--port 9043]                      mostra os hooks Stop/SubagentStop para o modo ao vivo
   black-box narrate <id> [--turn N] [--dry-run]      narra os blocos com Claude (custa)
 
@@ -46,6 +48,8 @@ async function main(argv) {
       steps: { type: 'boolean' },
       turn: { type: 'string' },
       json: { type: 'boolean' },
+      html: { type: 'boolean' },
+      out: { type: 'string' },
       port: { type: 'string' },
       live: { type: 'boolean' },
       'dry-run': { type: 'boolean' },
@@ -80,6 +84,29 @@ async function main(argv) {
     const port = Number(values.port ?? 9043);
     await serve(port, '127.0.0.1', { live: Boolean(values.live) });
     console.log(`black-box: http://localhost:${port}${values.live ? ' · ao vivo em /live' : ''}`);
+    return;
+  }
+
+  if (cmd === 'week') {
+    const { renderWeek, weekSummary } = await import('../src/week.js');
+    const w = await weekSummary({ offset: Number(ref ?? 0) || 0 });
+    console.log(values.json ? JSON.stringify(w, null, 2) : renderWeek(w));
+    return;
+  }
+
+  if (cmd === 'export') {
+    const [, , turn, moment] = positionals;
+    if (!ref || !turn || !moment) throw new Error('uso: black-box export <id> <turno> <momento> [--html] [--out arquivo]  (o id do momento aparece no replay, ex.: debug-44)');
+    const { caseFileName, caseOf, toHtml, toMarkdown } = await import('../src/export.js');
+    const session = analyze(await loadSession(await findSession(ref)));
+    const c = await caseOf(session, Number(turn) - 1, moment);
+    const body = values.html ? toHtml(c) : toMarkdown(c);
+    if (values.out) {
+      const { writeFile } = await import('node:fs/promises');
+      const out = values.out.endsWith('/') ? values.out + caseFileName(c, values.html ? 'html' : 'md') : values.out;
+      await writeFile(out, body);
+      console.error(`black-box: caso salvo em ${out}`);
+    } else console.log(body);
     return;
   }
 
