@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BLACK BOX · the flight recorder for coding agents</title>
+<meta name="description" content="BLACK BOX reads Claude Code transcripts and turns the agent's work into software-engineering lessons: a replay of every phase, and short cards with the technique, the principle and the why.">
+<meta property="og:title" content="BLACK BOX · the flight recorder for coding agents">
+<meta property="og:description" content="Your agent just worked for 40 minutes in your repository. Learn from it.">
+<meta property="og:image" content="https://saulofilho.github.io/black-box/img/replay.jpg">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="./"><span class="box"></span>BLACK BOX</a>
+    <nav>
+      <a href="./" aria-current="page">Overview</a>
+      <a href="how.html">How it works</a>
+      <a href="https://github.com/saulofilho/black-box">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+<div class="wrap hero">
+  <p class="kicker">A flight recorder for coding agents</p>
+  <h1>Your agent just worked for 40 minutes. Learn from it.</h1>
+  <p class="lede">BLACK BOX reads Claude Code transcripts and shows the work the way an
+    engineer would see it: what the agent read before changing anything, where it broke,
+    how it got fixed, what it handed off. Then it explains each stretch: the technique,
+    the principle and the why, taken from work that really happened in your own code.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/saulofilho/black-box#quick-start">Get started</a>
+    <a class="btn" href="how.html">How it works →</a>
+  </div>
+
+  <!-- the 18 phase blocks of a real 51-step turn (the debug fixture), in order -->
+  <div class="strip" aria-label="Phases of a real 51-step turn">
+    <div class="bar">
+      <span style="--n:1;--c:var(--plan)"></span><span style="--n:2;--c:var(--explore)"></span>
+      <span style="--n:5;--c:var(--implement)"></span><span style="--n:1;--c:var(--verify)"></span>
+      <span style="--n:2;--c:var(--implement)"></span><span style="--n:1;--c:var(--verify)"></span>
+      <span style="--n:12;--c:var(--implement)"></span><span style="--n:2;--c:var(--debug)"></span>
+      <span style="--n:3;--c:var(--explore)"></span><span style="--n:1;--c:var(--implement)"></span>
+      <span style="--n:1;--c:var(--verify)"></span><span style="--n:3;--c:var(--explore)"></span>
+      <span style="--n:2;--c:var(--verify)"></span><span style="--n:1;--c:var(--implement)"></span>
+      <span style="--n:4;--c:var(--verify)"></span><span style="--n:1;--c:var(--explore)"></span>
+      <span style="--n:1;--c:var(--verify)"></span><span style="--n:2;--c:var(--implement)"></span>
+    </div>
+    <div class="lane"><span style="--n:24"></span><span class="dbg" style="--n:2"></span><span style="--n:19"></span></div>
+    <div class="cap"><span>turn 1 · "start phase 0" · 51 steps · 9m50s</span><span>⚑ a GPU test fails, then passes</span></div>
+    <ul class="legend">
+      <li style="--c:var(--explore)">explore</li><li style="--c:var(--plan)">plan</li>
+      <li style="--c:var(--implement)">implement</li><li style="--c:var(--verify)">verify</li>
+      <li style="--c:var(--debug)">debug</li><li style="--c:var(--delegate)">delegate</li>
+    </ul>
+  </div>
+</div>
+
+<section>
+  <div class="wrap">
+    <h2>An agent's session is a long pairing session nobody watches.</h2>
+    <p class="sub">It scrolls past as tool calls. Inside it there is a lot to learn: reading
+      before writing, the failing test first, a pure function chosen over a class. BLACK BOX
+      pulls those moments out and puts words to them.</p>
+    <div class="grid3">
+      <div class="panel" style="--c:var(--explore)"><p class="tag">Replay</p><h3>See the work</h3>
+        <p>Every turn as a recording: phases over time, debug episodes, subagents in their
+          own lanes, and each step opened as a diff or an output.</p></div>
+      <div class="panel" style="--c:var(--orange)"><p class="tag">Narrator</p><h3>Name the technique</h3>
+        <p>One short card per block: what it did, the technique, the principle, the why
+          (said by the agent, or marked as a hypothesis) and a question for you.</p></div>
+      <div class="panel" style="--c:var(--debug)"><p class="tag">Key moments</p><h3>Keep the lessons</h3>
+        <p>Debug cases, decisions as ADRs, delegations and navigation strategies, with a
+          glossary of the turn's concepts linked back to the real step.</p></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>A real card</h2>
+    <p class="sub">From the demo data: a GPU test suite fails with two 404 errors, the agent
+      adds a file and runs the same suite again. The narrator cannot see which URL failed, so
+      it says its "why" is a hypothesis and asks you to check it. Cards are written in
+      Brazilian Portuguese.</p>
+    <article class="card" style="--c:var(--debug)">
+      <div class="h"><span class="chip">DEBUG</span>Debug · 2 passos · turno 1</div>
+      <p>Rodou <code>npm run test:gpu</code> em Chrome headless e obteve 8 testes passando e 2
+        falhando, ambos por "Failed to load resource: 404" (o tema A e a checagem de erros no
+        console). Em seguida criou <code>docs/favicon.svg</code> e rodou os testes de novo, que
+        passaram: 10 de 10.</p>
+      <p class="lbl">Técnica</p>
+      <p>Reproduzir a falha, corrigir e reexecutar a mesma suíte. O segundo run usa a mesma
+        suíte, sem alterá-la, para confirmar que a correção resolveu o sintoma.</p>
+      <p class="lbl">Princípio</p>
+      <p>Corrigir a causa, não relaxar a verificação. O teste "no console errors" foi mantido
+        como estava; o agente mudou a aplicação para que o recurso faltante passasse a existir.</p>
+      <p class="lbl">Por quê <b class="hyp">hipótese</b></p>
+      <p>Provavelmente o navegador pediu um recurso que não existia (muitas vezes o favicon), e
+        isso apareceu como erro no console. Adicionar o arquivo elimina o 404 sem mexer na
+        lógica testada.</p>
+      <p class="q"><strong>PERGUNTA</strong>A saída do primeiro run não diz qual URL retornou 404.
+        Que mudança feita logo depois, e o resultado do segundo run, sustentam a suposição de
+        que era o favicon?</p>
+      <div class="concepts"><span>HTTP 404</span><span>Headless browser</span><span>Favicon</span><span>Teste de console</span></div>
+    </article>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>What it looks like</h2>
+    <p class="sub">All pictures are of the demo data that ships with the repository: three real
+      sessions, cut and anonymized.</p>
+
+    <div class="feature" style="--c:var(--explore)">
+      <div class="text">
+        <p class="num">01 · REPLAY</p>
+        <h3>The turn as a recording</h3>
+        <p>Each step is a segment colored by its phase. Long pauses are squeezed, a red band
+          marks debugging, and every subagent gets its own lane, so parallel work shows as
+          parallel lines.</p>
+        <ul><li>An Edit opens as a diff, Bash as its command and output</li>
+          <li>No AI: everything here comes straight from the transcript</li></ul>
+      </div>
+      <figure class="shot"><img src="img/replay.jpg" alt="The replay of a turn: a colored phase track, then the flow of blocks" loading="lazy"><figcaption>replay · a 51-step turn with a debug episode</figcaption></figure>
+    </div>
+
+    <div class="feature flip" style="--c:var(--orange)">
+      <div class="text">
+        <p class="num">02 · NARRATOR</p>
+        <h3>A card per block</h3>
+        <p>The model gets only what the parser extracted from the block, after redaction, so
+          it can only explain steps that happened. A checker flags any file or command a card
+          cites that is not in the block.</p>
+        <ul><li>Runs through <code>claude -p</code> on your Claude plan</li>
+          <li>Cached: reviewing a session again costs nothing</li></ul>
+      </div>
+      <figure class="shot"><img src="img/cards.jpg" alt="Narrator cards beside the blocks they explain" loading="lazy"><figcaption>narrator · cards in the flow</figcaption></figure>
+    </div>
+
+    <div class="feature" style="--c:var(--delegate)">
+      <div class="text">
+        <p class="num">03 · KEY MOMENTS</p>
+        <h3>Debug cases, decisions, delegations</h3>
+        <p>The parser finds the stretches that teach the most: a test failing until it passes
+          again, the agent choosing in its own words, subagents sent out together. Each gets
+          its own card, and each turn ends with a summary and a glossary.</p>
+        <ul><li>Debug: symptom → hypotheses → evidence → fix → lesson</li>
+          <li>Decision: context, choice, alternatives, consequences</li></ul>
+      </div>
+      <figure class="shot"><img src="img/moments.jpg" alt="A delegation moment card with three subagents" loading="lazy"><figcaption>key moments · three subagents in parallel</figcaption></figure>
+    </div>
+
+    <div class="feature flip" style="--c:var(--implement)">
+      <div class="text">
+        <p class="num">04 · LIVE</p>
+        <h3>Cards while the agent works</h3>
+        <p><code>black-box serve --live</code> follows the session you are in and narrates each
+          block a few seconds after it closes. Only new work is narrated, there is a pause
+          button and a daily limit, and a pane can sit beside the chat.</p>
+        <ul><li>Optional hooks only notify, in the background</li>
+          <li>Pauses itself on a limit or a missing login</li></ul>
+      </div>
+      <figure class="shot"><img src="img/live.jpg" alt="The live page with cards arriving" loading="lazy"><figcaption>live · cards arriving as blocks close</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Grounded, local, and on your plan</h2>
+    <div class="grid4" style="margin-top:28px">
+      <div class="panel" style="--c:var(--implement)"><p class="tag">Grounded</p><p>Cards explain only the steps that happened. A "why" the agent did not say is marked as a hypothesis.</p></div>
+      <div class="panel" style="--c:var(--explore)"><p class="tag">Local</p><p>Reads <code>~/.claude/projects</code> on your machine. The server listens on 127.0.0.1 only.</p></div>
+      <div class="panel" style="--c:var(--plan)"><p class="tag">Redacted</p><p>Home folder, user name, e-mails and keys are replaced before anything is sent. <code>.env</code> files never are.</p></div>
+      <div class="panel" style="--c:var(--orange)"><p class="tag">No extra bill</p><p>Narration runs through <code>claude -p</code> on your Claude plan, with a daily call limit.</p></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Measured, not assumed</h2>
+    <p class="sub">The narrator was evaluated on 20 real blocks from 18 sessions, across all six
+      phases, before it was turned on by default.</p>
+    <div class="stats">
+      <div class="stat" style="--c:var(--implement)"><b>20/20</b><span>cards correct on review (goal ≥ 17)</span></div>
+      <div class="stat" style="--c:var(--debug)"><b>0</b><span>invented steps or files</span></div>
+      <div class="stat" style="--c:var(--explore)"><b>76</b><span>real sessions read without errors</span></div>
+      <div class="stat" style="--c:var(--delegate)"><b>463</b><span>key moments found without AI</span></div>
+    </div>
+  </div>
+</section>
+
+<section id="start">
+  <div class="wrap">
+    <h2>Try it</h2>
+    <p class="sub">Node ≥ 22. For narration, the Claude Code command line signed in with your
+      subscription account.</p>
+    <pre><code>git clone https://github.com/saulofilho/black-box
+cd black-box && npm install
+node bin/black-box.js serve --live</code></pre>
+    <p class="muted">Then open <code>localhost:9043</code> for the replay and
+      <code>localhost:9043/live</code> for cards about the session you are in. To look around
+      without your own sessions, build the demo data with <code>node scripts/demo.js</code>.</p>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span><span class="box" style="display:inline-block;vertical-align:-2px;margin-right:8px"></span>BLACK BOX · a study project</span>
+    <span><a href="how.html">How it works</a> · <a href="https://github.com/saulofilho/black-box">Source</a> · <a href="https://github.com/saulofilho/black-box/blob/main/PLAN.md">Plan</a></span>
+  </div>
+</footer>
+</body>
+</html>

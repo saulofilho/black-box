@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How it works · BLACK BOX</title>
+<meta name="description" content="How BLACK BOX turns a Claude Code transcript into phases, blocks, key moments and narrated cards, and how live mode narrates a session while it runs.">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="./"><span class="box"></span>BLACK BOX</a>
+    <nav>
+      <a href="./">Overview</a>
+      <a href="how.html" aria-current="page">How it works</a>
+      <a href="https://github.com/saulofilho/black-box">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+<div class="wrap hero" style="padding-bottom:20px">
+  <p class="kicker">How it works</p>
+  <h1 style="max-width:20ch">From a transcript to a lesson, in six stages.</h1>
+  <p class="lede">Five of them are plain code: a reader, a few heuristics and a timeline. Only
+    the last one calls Claude, and it only ever sees what the first five extracted.</p>
+</div>
+
+<section style="border-top:0;padding-top:20px">
+  <div class="wrap">
+    <div class="pipe">
+      <div class="st" style="--c:var(--faint)"><b>TRANSCRIPT</b><span><code>~/.claude/projects/*/&lt;session&gt;.jsonl</code> and its subagents, written by Claude Code as it works</span></div>
+      <div class="st" style="--c:var(--explore)"><b>READER</b><span>streams the file into turns, steps, results and subagents</span></div>
+      <div class="st" style="--c:var(--plan)"><b>PHASES</b><span>gives each step a kind, finds debug episodes, groups blocks</span></div>
+      <div class="st" style="--c:var(--implement)"><b>MOMENTS</b><span>debug cases, decisions, delegations, navigation</span></div>
+      <div class="st" style="--c:var(--verify)"><b>PAYLOAD</b><span>the block's request, text and steps, cut and redacted</span></div>
+      <div class="st ai"><b>NARRATOR</b><span>Claude writes a card against a fixed schema; it is cached and checked</span></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>1 · Reading the transcript</h2>
+    <p class="sub">Claude Code writes every session to a JSONL file: one record per message, tool
+      call and tool result. The format is undocumented and changes between versions, so the
+      reader keeps only what it needs and skips the rest.</p>
+    <div class="grid2">
+      <div class="panel" style="--c:var(--explore)"><p class="tag">Turn</p><p>Starts with a request you typed. System reminders, task notifications, slash commands, shell commands and compaction summaries do not start a turn.</p></div>
+      <div class="panel" style="--c:var(--explore)"><p class="tag">Step</p><p>One tool call and its result: a Read, an Edit, a Bash command with its exit code and output, a subagent with its own steps and its final report.</p></div>
+      <div class="panel" style="--c:var(--delegate)"><p class="tag">Subagents</p><p>Each lives in its own file, linked to the call that started it by a tool-use id. Newer ones return their report through a handback call, which the reader picks up.</p></div>
+      <div class="panel" style="--c:var(--faint)"><p class="tag">Tolerant</p><p>Malformed lines are counted and skipped, unknown record types ignored. Checked against 76 real sessions and 17,709 steps without an error.</p></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>2 · What kind of step is this?</h2>
+    <p class="sub">A heuristic, no AI. The tool and, for shell commands, the command itself decide
+      the kind. Consecutive steps of the same kind become a <b>block</b> (at most 12): the unit the
+      narrator explains.</p>
+    <table>
+      <thead><tr><th>Phase</th><th>Examples</th></tr></thead>
+      <tbody>
+        <tr><td><span class="dot" style="--c:var(--explore)"></span>Explore</td><td>Read, Grep, Glob, web fetches, <code>ls</code>, <code>cat</code>, <code>grep</code>, <code>git log</code>, an outside page in the browser</td></tr>
+        <tr><td><span class="dot" style="--c:var(--plan)"></span>Plan</td><td>a new task list, plan mode, a question to you</td></tr>
+        <tr><td><span class="dot" style="--c:var(--implement)"></span>Implement</td><td>Edit, Write, <code>mv</code>, <code>sed -i</code>, redirecting into a file, <code>git commit</code></td></tr>
+        <tr><td><span class="dot" style="--c:var(--verify)"></span>Verify</td><td><code>npm test</code>, <code>make</code>, <code>pytest</code>, <code>curl localhost</code>, a browser preview</td></tr>
+        <tr><td><span class="dot" style="--c:var(--debug)"></span>Debug</td><td>everything between a failing test or build and the next one that passes</td></tr>
+        <tr><td><span class="dot" style="--c:var(--delegate)"></span>Delegate</td><td>a subagent or another session</td></tr>
+      </tbody>
+    </table>
+    <p class="muted" style="margin-top:18px">A tool error (a tab still loading, a timeout) is friction, not a bug, and opens no
+      debug episode. The symptom shown for an episode is the output line that best says what
+      broke.</p>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>3 · Key moments</h2>
+    <p class="sub">Some stretches teach more than a block. They are found by rules on the steps
+      and on the agent's own words, and each gets its own card with its own schema.</p>
+    <table>
+      <thead><tr><th>Moment</th><th>Found when</th><th>The card explains</th></tr></thead>
+      <tbody>
+        <tr><td>⚑ Debug case</td><td>a test or build fails until one passes again</td><td>symptom → hypotheses → evidence → fix → confirmation, and the lesson</td></tr>
+        <tr><td>◆ Decision</td><td>the agent chooses in the first person ("I'll use X instead of Y")</td><td>an ADR: context, decision, alternatives, consequences</td></tr>
+        <tr><td>⇉ Delegation</td><td>one or more subagents start (together means in parallel)</td><td>what each did, what came back, why delegate, how it was used</td></tr>
+        <tr><td>⌕ Navigation</td><td>four or more exploring steps in a row</td><td>the strategy, the route in order, what it found</td></tr>
+      </tbody>
+    </table>
+    <p class="muted" style="margin-top:18px">A quoted "instead of" is not a decision, nor is a description with no first-person
+      verb. Across 76 sessions: 60 debug cases, 50 decisions, 37 delegations, 316 navigations.</p>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>4 · What the narrator sees, and what it can't</h2>
+    <p class="sub">The model never reads the raw transcript. It gets a small, structured payload
+      and has to answer in a fixed shape.</p>
+    <div class="grid2">
+      <div>
+        <h3>The payload</h3>
+        <pre><code>{
+  "pedido": "Começar Fase 0",
+  "fase": "Debug",
+  "posicao": "bloco 8 do turno",
+  "fasesAntes": ["Planejar", "Explorar", "Implementar", …],
+  "agenteDisse": ["…what the agent wrote…"],
+  "passos": [
+    { "ferramenta": "Bash", "tipo": "Verificar",
+      "comando": "npm run test:gpu 2>&1 | tail -30",
+      "falhou": true,
+      "saida": "✖ theme A loads with WebGPU …\n  Failed to load resource: … 404" },
+    { "ferramenta": "Bash", "tipo": "Implementar",
+      "comando": "cat > favicon.svg &lt;&lt;'EOF' …" }
+  ]
+}</code></pre>
+        <p class="muted" style="font-size:14px">A real payload, cut: the block from the card on the overview page.</p>
+      </div>
+      <div>
+        <h3>The rules</h3>
+        <ul style="color:#cfccc4;padding-left:18px;margin:0">
+          <li><b>Redaction first.</b> Home folder and user name become <code>dev</code>, e-mails <code>dev@example.com</code>, key formats and <code>TOKEN=</code> lines <code>[segredo]</code>. <code>.env</code>, <code>.pem</code> and credentials files are never sent.</li>
+          <li><b>Said or guessed.</b> The "why" is marked <i>said by the agent</i> only when the agent wrote it; otherwise it is a <i>hypothesis</i>.</li>
+          <li><b>Schema.</b> The card must match a JSON schema: what it did, technique, principle, why, its source, a question, 1–4 concepts.</li>
+          <li><b>Grounding.</b> Every file, path or code token a card cites must appear in the payload, or the card shows a warning.</li>
+          <li><b>Cache.</b> Cards are keyed by a hash of the payload, the prompt version and the model. A block is paid for once.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>5 · Two engines</h2>
+    <div class="grid2">
+      <div class="panel" style="--c:var(--implement)"><p class="tag">cli · default</p><p>Runs <code>claude -p</code>, the Claude Code command line, with no tools, BLACK BOX's own system prompt, a neutral folder and no saved session. It uses your Claude plan and its usage limits, with no separate bill. About 10 seconds a block.</p></div>
+      <div class="panel" style="--c:var(--verify)"><p class="tag">api</p><p>The Anthropic SDK with structured output, billed per token to a Claude Console account. With Haiku, a 51-step turn costs about one cent. A daily spend limit is checked before every call.</p></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>6 · Live mode</h2>
+    <p class="sub"><code>black-box serve --live</code> runs a worker next to the replay. It follows
+      the session you are in and narrates as it goes.</p>
+    <div class="grid2">
+      <ol class="steps-live">
+        <li><b>Follow.</b> The most recently written transcript, or the one a hook names. With two sessions active, it stays on the current one until that one has been quiet for two minutes.</li>
+        <li><b>Only what is new.</b> Blocks that closed before it started following are never narrated, so opening a long session costs nothing.</li>
+        <li><b>Wait for the block to close.</b> A later block exists, or the turn ended. Then five more seconds, so nothing is narrated half-done.</li>
+        <li><b>One call at a time.</b> Cards go to the page through server-sent events and to the pane beside the chat.</li>
+        <li><b>Stop safely.</b> A pause button, a daily call limit, and a self-pause when the limit is hit or <code>claude</code> is not signed in.</li>
+      </ol>
+      <div>
+        <h3>Hooks that only notify</h3>
+        <p style="color:#cfccc4">Optional <code>Stop</code> and <code>SubagentStop</code> hooks make the worker react at once. The command reads the hook's JSON, posts it to <code>127.0.0.1</code> in the background and returns, so a slow or stopped BLACK BOX never delays Claude Code.</p>
+        <pre><code>node bin/black-box.js hooks</code></pre>
+        <p class="muted">prints the block to merge into <code>~/.claude/settings.json</code>.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Bugs worth telling</h2>
+    <p class="sub">Running BLACK BOX on its own sessions found problems no fixture had.</p>
+    <div class="grid3">
+      <div class="panel" style="--c:var(--debug)"><p class="tag">A key that kept moving</p><p>A block's cache key included "block 3 of N". In a live session N grows, so the same block was narrated twice. The position no longer counts blocks ahead.</p></div>
+      <div class="panel" style="--c:var(--debug)"><p class="tag">Two sessions at once</p><p>With two chats open, the worker flipped between them every few seconds and never narrated anything. It now stays on one until it goes quiet.</p></div>
+      <div class="panel" style="--c:var(--debug)"><p class="tag">Empty reports</p><p>26 of 41 subagent reports looked empty: newer subagents hand back their report in a tool call, not in their last message.</p></div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span><span class="box" style="display:inline-block;vertical-align:-2px;margin-right:8px"></span>BLACK BOX · a study project</span>
+    <span><a href="./">Overview</a> · <a href="https://github.com/saulofilho/black-box">Source</a> · <a href="https://github.com/saulofilho/black-box/blob/main/PLAN.md">Plan</a></span>
+  </div>
+</footer>
+</body>
+</html>

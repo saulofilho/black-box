@@ -3,26 +3,70 @@
 Opens the agent's black box. BLACK BOX reads Claude Code transcripts and shows
 the work the way an engineer would see it: which phase the agent was in, what
 it read before changing anything, where things broke and how they got fixed,
-and what it handed off to subagents.
+and what it handed off to subagents. Then it explains it: each stretch of work
+becomes a short card with the technique, the principle and the why.
 
-The full plan is in [PLAN.md](PLAN.md) (in Portuguese). **Status: phases 0 to 4
-are done.** The narrator's evaluation (20 real blocks from 18 sessions
-across all six phases) passed: 0 grounding warnings and 20/20 cards approved
-on review. The parser, the timeline and the replay use no AI:
-everything they show comes straight from the transcript. The narrator is the
-only part that calls Claude, and only when you ask it to.
+**Site:** <https://saulofilho.github.io/black-box/> · **Plan:**
+[PLAN.md](PLAN.md) (in Portuguese)
 
-The interface and the narrator's cards are in Brazilian Portuguese.
+## Why
 
-## Setup
+An agent working in your repository is a free, very long pairing session, but
+it scrolls past as tool calls. BLACK BOX turns that into material to learn
+from: you see that the agent read four files before touching one, that it
+wrote the failing test first, that it chose a pure function over a class and
+said why. The lesson comes from work that really happened in your own code,
+not from a made-up example.
 
-You need Node ≥ 22. Run `npm install` once. The only dependency is the
-Anthropic SDK, which only the narrator's `api` engine uses. The narrator's
-default engine needs the Claude Code command line (`claude`), signed in.
+## Status
+
+Phases 0 to 4 of the [PLAN](PLAN.md) are done:
+
+| Phase | What it gives you |
+|---|---|
+| 0 · Reader | streams `~/.claude/projects/**/*.jsonl` into turns, steps, results and subagents |
+| 1 · Replay | a timeline per turn: phases, debug episodes, subagent lanes, diffs, outputs |
+| 2 · Narrator | a card per block (what, technique, principle, why, a question, concepts) |
+| 3 · Key moments | debug cases, decisions (ADR), delegations, navigation, turn summary, glossary |
+| 4 · Live | follows the session you are in and narrates each block seconds after it closes |
+
+Still to come: **phase 5** (answering the questions, flashcards with spaced
+repetition, a concept atlas with gaps) and **phase 6** (junior / mid / senior
+depth, a weekly summary, exporting a case as a page).
+
+The parser, the timeline and the replay use no AI: everything they show comes
+straight from the transcript. The narrator is the only part that calls Claude,
+and only when you click or turn on live mode. Its evaluation (20 real blocks
+from 18 sessions across all six phases) passed with 0 grounding warnings and
+20/20 cards approved on review.
+
+The interface and the narrator's cards are in Brazilian Portuguese; code,
+identifiers and this README are in English.
+
+## Quick start
 
 ```bash
 npm install
 ```
+
+```bash
+node bin/black-box.js serve --live
+```
+
+Open <http://localhost:9043> for the replay of your sessions and
+<http://localhost:9043/live> for cards about the session you are working in.
+Narration runs through `claude -p` on your Claude plan (see
+[Narrator](#narrator-phase-2)). To look around without your own sessions, see
+[Demo data](#demo-data).
+
+## Requirements
+
+- Node ≥ 22. `npm install` once; the only dependency is the Anthropic SDK,
+  used only by the narrator's `api` engine.
+- For narration on your plan (the default): the Claude Code command line,
+  signed in with your subscription account (`brew install --cask
+  claude-code`, then run `claude` once).
+- Reading and the replay need neither.
 
 ## Command line
 
@@ -253,6 +297,74 @@ agree.
 for glancing at cards while you work. The reasons: the page needs nothing
 installed, shows the moment cards in full and links to the replay, while the
 pane cannot open the replay or render the cards' structure.
+
+## Demo data
+
+`scripts/demo.js` builds a data folder from the three anonymized fixtures in
+`test/fixtures/`, so you can try the replay, or take screenshots, without
+anyone's own sessions:
+
+```bash
+node scripts/demo.js /tmp/bb-demo
+```
+
+```bash
+BLACK_BOX_PROJECTS=/tmp/bb-demo/projects BLACK_BOX_HOME=/tmp/bb-demo/home node bin/black-box.js serve
+```
+
+Add `--narrate` to the first command to narrate every block and key moment
+of the demo too (about 40 calls through `claude -p`). The pictures on the site
+come from this demo.
+
+## Configuration
+
+| Variable | Default | What it does |
+|---|---|---|
+| `BLACK_BOX_PROJECTS` | `~/.claude/projects` | where the transcripts are read from |
+| `BLACK_BOX_HOME` | `~/.black-box` | index, cached cards, daily counters, live state, evaluations |
+| `BLACK_BOX_ENGINE` | `cli` | `cli` runs `claude -p` on your plan; `api` uses the SDK, billed to a Console account |
+| `BLACK_BOX_CLAUDE` | `claude` | path to the Claude Code command line |
+| `BLACK_BOX_MODEL` | `claude-haiku-5-5` | the narrator's model |
+| `BLACK_BOX_EFFORT` | `medium` | the narrator's effort level |
+| `BLACK_BOX_DAILY_CALLS` | `300` | narrator calls per day, any engine |
+| `BLACK_BOX_DAILY_USD` | `1` | spend per day on the `api` engine |
+| `NO_COLOR` | unset | no colors in the terminal |
+
+## Privacy
+
+- Everything runs on your machine. The server listens on `127.0.0.1` only,
+  and the page's API accepts session ids, never file paths.
+- Reading and replaying send nothing anywhere. Only the narrator sends
+  anything, and only the extracted block, after redaction (home folder, user
+  name, e-mails, key formats, `TOKEN=`/`SECRET=` lines). Files such as `.env`,
+  `.pem` and `credentials.json` are never sent.
+- Every `POST` needs a custom header, so another site open in your browser
+  cannot make the server narrate (and spend) on your behalf.
+- Narrations run without tools and without saving a session, so they never
+  touch your files and never show up as sessions themselves.
+
+## Project layout
+
+```
+bin/black-box.js        command line (sessions, show, serve, hooks, narrate)
+src/read.js             streaming JSONL reader
+src/session.js          turns, steps, results, subagents
+src/phases.js           kind of each step, phase blocks, debug episodes
+src/moments.js          key moments (debug, decision, delegation, navigation)
+src/payload.js          what the narrator gets for a block
+src/moment-cards.js     schemas, prompts and payloads for moment cards
+src/narrator.js         engines (claude -p, SDK), cache, daily limits
+src/redact.js           redaction before anything is sent
+src/grounding.js        checks that cards cite only what is in the block
+src/live.js             live worker
+src/hooks.js            Stop/SubagentStop hook command
+src/api.js, server.js   page data and the local HTTP server (SSE for live)
+web/                    the pages (vanilla JS, no build step)
+mod/black-box-live/     the pane beside the chat (an app mod)
+scripts/                demo data, evaluation, fixtures, cache migration
+docs/                   the GitHub Pages site
+test/                   node --test, with anonymized real fixtures
+```
 
 ## How it works
 
