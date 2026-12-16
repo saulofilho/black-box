@@ -20,7 +20,7 @@ not from a made-up example.
 
 ## Status
 
-Phases 0 to 4 of the [PLAN](PLAN.md) are done:
+Phases 0 to 5 of the [PLAN](PLAN.md) are done:
 
 | Phase | What it gives you |
 |---|---|
@@ -29,10 +29,10 @@ Phases 0 to 4 of the [PLAN](PLAN.md) are done:
 | 2 · Narrator | a card per block (what, technique, principle, why, a question, concepts) |
 | 3 · Key moments | debug cases, decisions (ADR), delegations, navigation, turn summary, glossary |
 | 4 · Live | follows the session you are in and narrates each block seconds after it closes |
+| 5 · Practice | answer the questions, predict a block, flashcards with SM-2, a concept atlas with gaps |
 
-Still to come: **phase 5** (answering the questions, flashcards with spaced
-repetition, a concept atlas with gaps) and **phase 6** (junior / mid / senior
-depth, a weekly summary, exporting a case as a page).
+Still to come: **phase 6** (junior / mid / senior depth, a weekly summary,
+exporting a case as a page).
 
 The parser, the timeline and the replay use no AI: everything they show comes
 straight from the transcript. The narrator is the only part that calls Claude,
@@ -133,9 +133,11 @@ Open <http://localhost:9043>. The server listens on `127.0.0.1` only.
     report. Long fields are cut, and "ver completo" loads the whole step.
 
 The page's API (`/api/sessions`, `/api/session/<id>`,
-`/api/session/<id>/step/<step>`, `/api/session/<id>/cards`) returns JSON and
-accepts only session ids, never file paths. `POST
-/api/session/<id>/moment` narrates one key moment.
+`/api/session/<id>/step/<step>`, `/api/session/<id>/cards`, `/api/concepts`,
+`/api/review`) returns JSON and accepts only session ids, never file paths.
+`POST /api/session/<id>/moment` narrates one key moment,
+`POST /api/session/<id>/answer` compares an answer, and
+`POST /api/review/grade` grades a flashcard.
 
 ## Narrator (phase 2)
 
@@ -298,6 +300,37 @@ for glancing at cards while you work. The reasons: the page needs nothing
 installed, shows the moment cards in full and links to the replay, while the
 pane cannot open the replay or render the cards' structure.
 
+## Practice (phase 5)
+
+Cards are only worth something if what they teach sticks. Phase 5 adds four
+ways to practice, all on the local server:
+
+- **Answer the question.** Every card ends with a question. Click
+  **responder**, write your answer and the tutor compares it with what the
+  agent really did: what matches, what is missing, what the agent did, and
+  one tip. The tutor gets the same extracted block the card came from, plus
+  your answer (redacted like everything else), so it can only compare
+  against real steps. Answers are kept and shown under the card.
+- **Prediction mode** (off by default). Tick **modo previsão** in a
+  session's header and every *implement* block stays covered: you see the
+  request and the phases before it, write how you would do it, and compare,
+  or just reveal the block.
+- **Review** (`/review`). Every concept from your cards becomes a flashcard,
+  spaced with SM-2: what you miss comes back tomorrow, what you know spaces
+  out (1, 6, then ~2.5× the last interval). The front shows the real stretch
+  where the concept appeared, read from the transcript: the request, the
+  block's steps and what the agent wrote. At most 10 new cards a day.
+  Keyboard: space shows the definition, 1–4 grades it.
+- **Atlas** (`/atlas`). Every concept, how often and in which sessions it
+  appeared, with links to the cards. Above it, a list of 51 common concepts
+  in 8 areas (testing, design, patterns, debugging, web, tools, performance,
+  security), each marked as seen or as a gap you have not met yet.
+
+Nothing here calls a model except the tutor, and only when you click. The
+deck lives in `~/.black-box/flashcards.json`; answers go in the card cache.
+Terms are matched without accents, case or parentheticals, so "Cascata CSS
+(CSS cascade)" and "cascata css" are one concept.
+
 ## Demo data
 
 `scripts/demo.js` builds a data folder from the three anonymized fixtures in
@@ -357,6 +390,8 @@ src/narrator.js         engines (claude -p, SDK), cache, daily limits
 src/redact.js           redaction before anything is sent
 src/grounding.js        checks that cards cite only what is in the block
 src/live.js             live worker
+src/concepts.js         concepts from the cards, SM-2 deck, gaps list
+src/answers.js          the tutor that compares your answer with the agent
 src/hooks.js            Stop/SubagentStop hook command
 src/api.js, server.js   page data and the local HTTP server (SSE for live)
 web/                    the pages (vanilla JS, no build step)
@@ -430,6 +465,9 @@ npm test
   without a login, staying on one session when several are active), stable
   block keys while a turn grows, and the hook command run for real in `sh`
   (the JSON arrives, and nothing waits when the server is down).
+- `test/study.test.js`: term keys, concepts read from the card cache,
+  the gaps list, SM-2 intervals, the review queue, grades, and answers
+  compared with the real block (redacted, cached, kept apart from the deck).
 - `test/fixtures.test.js`: three real sessions, cut and anonymized:
   `exploracao` (reads 9+ things before changing anything), `debug` (a GPU
   test fails and passes again) and `subagentes` (three Explore subagents in

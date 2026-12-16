@@ -4,7 +4,7 @@
 
 import { h } from './lib/dom.js';
 
-const state = { sessionId: null, cards: {}, model: '', engine: 'cli', spentToday: 0, dailyUsd: 0, status: null };
+const state = { sessionId: null, cards: {}, answers: {}, model: '', engine: 'cli', spentToday: 0, dailyUsd: 0, status: null };
 
 export async function loadCards(sessionId) {
   state.sessionId = sessionId;
@@ -129,7 +129,7 @@ export function renderCard(e) {
       h('dt', {}, 'Princípio'), h('dd', {}, rich(c.principio)),
       h('dt', {}, 'Por quê ', h('span', { class: `src ${hyp ? 'hyp' : 'agent'}` }, hyp ? 'hipótese' : 'dito pelo agente')),
       h('dd', {}, rich(c.porque))),
-    h('div', { class: 'q' }, h('b', {}, 'Pergunta'), ' ', rich(c.pergunta)),
+    h('div', { class: 'q' }, h('b', {}, 'Pergunta'), ' ', rich(c.pergunta), answerBox(e.turn, { block: e.block })),
     c.conceitos?.length
       ? h('ul', { class: 'concepts' }, c.conceitos.map((k) => h('li', {}, h('b', {}, k.termo), ' ', rich(k.definicao))))
       : null,
@@ -211,7 +211,7 @@ export function renderMomentCard(e) {
   return h('div', { class: `card mcard mk-${e.kind}`, id: `c-${e.turn}-${e.moment}` },
     e.kind === 'decision' ? h('p', { class: 'what' }, h('b', {}, 'ADR · '), rich(c.titulo)) : null,
     h('dl', {}, rows.flatMap(([dt, dd]) => [h('dt', {}, dt), h('dd', {}, dd)])),
-    h('div', { class: 'q' }, h('b', {}, 'Pergunta'), ' ', rich(c.pergunta)),
+    h('div', { class: 'q' }, h('b', {}, 'Pergunta'), ' ', rich(c.pergunta), answerBox(e.turn, { moment: e.moment })),
     concepts(c.conceitos),
     e.grounding && !e.grounding.ok
       ? h('p', { class: 'warn' }, `⚠ O cartão cita o que não aparece no momento: ${e.grounding.unsupported.join(', ')}`)
@@ -327,4 +327,68 @@ export function markTerms(text, terms) {
   }
   out.push(text.slice(last));
   return out;
+}
+
+// ── answers (phase 5) ────────────────────────────────────────────────
+
+const VERDICT = { bate: 'BATE', parcial: 'PARCIAL', diverge: 'OUTRO CAMINHO' };
+
+/** Tutor feedback on one answer. */
+export function feedback(e) {
+  const c = e.card;
+  return h('div', { class: 'fb' },
+    h('p', { class: 'you' }, e.mode === 'previsao' ? 'Sua previsão: ' : 'Sua resposta: ', `“${e.response}”`),
+    h('span', { class: `ev ${c.avaliacao}` }, VERDICT[c.avaliacao] ?? c.avaliacao),
+    h('dl', {},
+      h('dt', {}, 'O que bate'), h('dd', {}, rich(c.oQueBate)),
+      h('dt', {}, 'O que falta'), h('dd', {}, rich(c.oQueFalta)),
+      h('dt', {}, 'O agente fez'), h('dd', {}, rich(c.comoOAgenteFez)),
+      h('dt', {}, 'Dica'), h('dd', {}, rich(c.dica))));
+}
+
+/**
+ * Lets you answer a card's question (or predict a block) and compares the
+ * answer with what the agent did. Only on the session page.
+ */
+export function answerBox(turnN, target, mode = 'pergunta') {
+  if (!state.sessionId || turnN == null) return null;
+  const id = mode === 'previsao' ? `p${target.block}` : String(target.moment ?? target.block);
+  const past = state.answers[`${turnN}:${id}`] ?? [];
+  const box = h('div', { class: 'answer' });
+  const list = h('div', {}, past.map(feedback));
+  const open = () => {
+    const ta = h('textarea', { placeholder: mode === 'previsao' ? 'Como você faria esta parte? Arquivos, comandos, ordem…' : 'Sua resposta, em poucas linhas', maxlength: 2000 });
+    const go = h('button', { class: 'narrate' }, 'comparar com o agente');
+    const note = h('span', {}, 'O tutor compara com os passos reais (uma chamada).');
+    go.addEventListener('click', async () => {
+      if (!ta.value.trim()) return ta.focus();
+      go.disabled = true; go.textContent = 'comparando…';
+      try {
+        const res = await fetch(`/api/session/${encodeURIComponent(state.sessionId)}/answer`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'x-black-box': '1' },
+          body: JSON.stringify({ turn: turnN, ...target, answer: ta.value, mode }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw Object.assign(new Error(data.error), { code: data.code });
+        (state.answers[`${turnN}:${id}`] ??= []).push(data);
+        list.append(feedback(data));
+        form.remove();
+        again.textContent = mode === 'previsao' ? 'prever de novo' : 'responder de novo';
+        box.append(again);
+      } catch (err) {
+        note.replaceChildren(`Não deu: ${err.message}`, hint(err) ?? '');
+        go.disabled = false; go.textContent = 'tentar de novo';
+      }
+    });
+    const form = h('div', {}, ta, h('div', { class: 'row' }, go, note));
+    again.remove();
+    box.append(form);
+    ta.focus();
+    return form;
+  };
+  const again = h('button', { class: 'narrate', onclick: (ev) => { ev.stopPropagation(); open(); } }, past.length ? 'responder de novo' : (mode === 'previsao' ? 'prever' : 'responder'));
+  box.append(list, again);
+  box.open = open;
+  return box;
 }

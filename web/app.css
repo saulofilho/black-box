@@ -336,3 +336,89 @@ button.narrate:disabled { opacity: .6; cursor: default; }
 .fitem .fh .ft { font: 11px var(--mono); color: var(--faint); }
 .fitem .mk { font: 700 11px var(--mono); letter-spacing: .1em; color: var(--mc, var(--debug)); }
 .fitem .card { margin: 0; }
+
+/* ── top nav ───────────────────────────────────────────── */
+.topnav { display: flex; gap: 14px; font: 12px var(--mono); }
+.topnav a { color: var(--muted); text-decoration: none; }
+.topnav a:hover, .topnav a[aria-current] { color: var(--text); }
+.topnav a[aria-current] { box-shadow: 0 2px 0 var(--orange); }
+@media (max-width: 700px) { .top .crumb { display: none; } }
+
+/* ── study pages: review and atlas (phase 5) ───────────── */
+.study { max-width: 920px; }
+.study h1 { font: 700 26px/1.15 var(--sans); margin: 0 0 6px; }
+.study .lede { color: var(--muted); margin: 0 0 20px; max-width: 70ch; }
+.stats { display: flex; flex-wrap: wrap; gap: 8px 22px; font: 12px var(--mono); color: var(--muted); margin: 0 0 22px; }
+.stats b { color: var(--text); font-size: 15px; margin-right: 4px; }
+.fc { border: 1px solid var(--line); border-radius: 8px; background: var(--panel); overflow: hidden; }
+.fc .front { padding: 22px 24px 18px; }
+.fc .term { font: 700 24px/1.2 var(--sans); margin: 0 0 6px; }
+.fc .seen { font: 12px var(--mono); color: var(--muted); }
+.fc .new { color: var(--orange); margin-left: 8px; }
+.fc .ex { margin: 16px 0 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg); font-size: 13px; }
+.fc .ex h3 { font: 600 10.5px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--faint); margin: 0 0 8px; }
+.fc .ex .ped { color: var(--muted); margin: 0 0 8px; }
+.fc .ex ol { margin: 0; padding-left: 20px; font: 12px/1.6 var(--mono); }
+.fc .ex .disse { margin: 8px 0 0; color: #cfccc4; font-style: italic; }
+.fc .ex a { color: var(--explore); }
+.fc .back { padding: 18px 24px; border-top: 1px solid var(--line); background: linear-gradient(180deg, rgba(255, 90, 31, .06), transparent 70%); }
+.fc .def { font-size: 16px; margin: 0 0 12px; }
+.fc .where { margin: 0; padding: 0; list-style: none; font-size: 13px; color: var(--muted); }
+.fc .where li { margin: 4px 0; }
+.fc .where a { color: var(--explore); text-decoration: none; }
+.fc .act { display: flex; gap: 10px; flex-wrap: wrap; padding: 14px 24px; border-top: 1px solid var(--line); }
+.fc .act button { font: 600 13px var(--mono); padding: 8px 14px; border-radius: var(--r); border: 1px solid var(--line); background: var(--panel-2); color: var(--text); cursor: pointer; }
+.fc .act button:hover { border-color: var(--muted); }
+.fc .act button kbd { color: var(--faint); margin-left: 6px; font: inherit; }
+.fc .act .g1 { border-color: rgba(255, 77, 94, .5); }
+.fc .act .g5 { border-color: rgba(111, 207, 116, .5); }
+.fc .act .show { background: var(--orange); border-color: var(--orange); color: #1a0d06; }
+.done { padding: 30px; text-align: center; border: 1px dashed var(--line); border-radius: 8px; color: var(--muted); }
+.done b { display: block; color: var(--text); font-size: 18px; margin-bottom: 6px; }
+
+.areas { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin: 0 0 30px; }
+.area { border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); padding: 12px 14px; }
+.area h3 { display: flex; justify-content: space-between; font: 600 12px var(--mono); letter-spacing: .06em; margin: 0 0 8px; }
+.area h3 span { color: var(--muted); }
+.area .meter { height: 4px; background: var(--panel-2); border-radius: 2px; margin: 0 0 10px; overflow: hidden; }
+.area .meter i { display: block; height: 100%; background: var(--implement); }
+.area ul { margin: 0; padding: 0; list-style: none; font-size: 13px; }
+.area li { margin: 3px 0; color: var(--muted); }
+.area li.ok { color: var(--text); }
+.area li.ok::before { content: '✓ '; color: var(--implement); }
+.area li.gap::before { content: '○ '; color: var(--faint); }
+.concept-list { display: flex; flex-direction: column; gap: 8px; }
+.concept { border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); padding: 10px 14px; }
+.concept summary { display: flex; gap: 12px; align-items: baseline; cursor: pointer; list-style: none; }
+.concept summary::-webkit-details-marker { display: none; }
+.concept .n { font: 700 12px var(--mono); color: var(--orange); min-width: 26px; }
+.concept .t { font-weight: 600; }
+.concept .d { color: var(--muted); font-size: 13px; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.concept[open] .d { white-space: normal; }
+.concept .pj { font: 11px var(--mono); color: var(--faint); }
+.concept ul { margin: 10px 0 2px 38px; padding: 0; font-size: 13px; }
+.concept li { margin: 4px 0; color: var(--muted); }
+.concept li a { color: var(--explore); text-decoration: none; }
+
+/* ── answering a card's question (phase 5) ─────────────── */
+.answer { margin: 8px 0 0; }
+.answer textarea { width: 100%; min-height: 70px; resize: vertical; font: 13px/1.5 var(--sans); color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: var(--r); padding: 8px 10px; }
+.answer .row { display: flex; gap: 10px; align-items: center; margin-top: 6px; font-size: 12px; color: var(--muted); }
+.fb { margin: 8px 0 0; padding: 10px 12px; border-radius: var(--r); border: 1px solid var(--line); background: var(--bg); font-size: 13px; }
+.fb .you { color: var(--muted); font-style: italic; margin: 0 0 8px; }
+.fb .ev { font: 700 11px var(--mono); letter-spacing: .1em; padding: 2px 7px; border-radius: 3px; margin-right: 8px; }
+.fb .ev.bate { background: var(--implement); color: #0f1012; }
+.fb .ev.parcial { background: var(--plan); color: #0f1012; }
+.fb .ev.diverge { background: var(--verify); color: #0f1012; }
+.fb dl { display: grid; grid-template-columns: 110px 1fr; gap: 4px 12px; margin: 8px 0 0; }
+.fb dt { font: 600 10.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--faint); padding-top: 3px; }
+.fb dd { margin: 0; }
+
+/* ── prediction mode ───────────────────────────────────── */
+.predict-toggle { display: inline-flex; gap: 6px; align-items: center; font: 12px var(--mono); color: var(--muted); cursor: pointer; }
+.block.hidden-pred > :not(.bh):not(.pred) { display: none; }
+.pred { padding: 12px 16px; border-bottom: 1px solid var(--line); background: repeating-linear-gradient(135deg, rgba(111, 207, 116, .05) 0 8px, transparent 8px 16px); font-size: 13.5px; }
+.pred p { margin: 0 0 8px; }
+.pred .ctx { color: var(--muted); font-size: 12.5px; }
+.study h2.sec { font: 600 12px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: 28px 0 12px; }
+.block.hidden-pred .bh .narrate { display: none; }

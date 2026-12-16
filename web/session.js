@@ -1,5 +1,5 @@
 import { activeMs, clock, date, duration, h, LABEL, legend, phaseBar } from './lib/dom.js';
-import { blockCard, loadCards, markTerms, momentBox, narrateButton, narrateTurnButton, narratorStatus, termIndex, turnSummary } from './cards.js';
+import { answerBox, blockCard, loadCards, markTerms, momentBox, narrateButton, narrateTurnButton, narratorStatus, termIndex, turnSummary } from './cards.js';
 import { renderDetail } from './detail.js';
 import { timeAxis, turnTimes } from './lib/track.js';
 
@@ -9,6 +9,10 @@ const side = document.getElementById('side');
 const crumb = document.getElementById('crumb');
 
 let session;
+// Prediction mode (off by default): implement blocks stay covered until you
+// say how you would do them, or choose to reveal.
+let predict = localStorage.getItem('bb-predict') === '1';
+const revealed = new Set();
 
 try {
   const res = await fetch(`/api/session/${encodeURIComponent(id)}`);
@@ -35,7 +39,16 @@ function render() {
         h('span', {}, `${s.turns.filter((t) => t.prompt).length} turnos`),
         h('span', {}, `${s.steps} passos`),
         s.malformed ? h('span', {}, `${s.malformed} linhas ilegíveis`) : null,
-        narratorStatus()),
+        narratorStatus(),
+        h('label', { class: 'predict-toggle', title: 'Esconde os blocos de implementação até você dizer como faria' },
+          h('input', { type: 'checkbox', checked: predict, onchange: (e) => {
+            predict = e.target.checked;
+            localStorage.setItem('bb-predict', predict ? '1' : '0');
+            const y = window.scrollY;
+            render();
+            window.scrollTo(0, y);
+          } }),
+          'modo previsão')),
       phaseBar(s.phases),
       legend(s.phases)),
     ...s.turns.map(renderTurn),
@@ -187,13 +200,27 @@ function renderBlock(b, t, bi) {
   const steps = b.steps.map((i) => t.steps[i]);
   const ms = steps.reduce((n, st) => n + Math.max((st.end ?? st.start) - st.start, 0), 0);
   const slot = blockCard(t.n, bi);
-  return h('div', { class: 'block', dataset: { block: bi } },
+  const key = `${t.n}:${bi}`;
+  const cover = predict && b.phase === 'implement' && !revealed.has(key);
+  const el = h('div', { class: `block ${cover ? 'hidden-pred' : ''}`, dataset: { block: bi } },
     h('div', { class: 'bh' },
       h('span', { class: `chip ph-${b.phase}` }, LABEL[b.phase]),
       h('span', { class: 'bc' }, `${steps.length} passo${steps.length > 1 ? 's' : ''} · ${duration(ms)} em ferramentas`),
       narrateButton(t.n, bi, slot)),
+    cover ? predictPanel(t, bi, () => { revealed.add(key); el.classList.remove('hidden-pred'); el.querySelector('.pred')?.remove(); }) : null,
     slot,
     ...steps.map((st) => renderStep(st)));
+  return el;
+}
+
+function predictPanel(t, bi, reveal) {
+  const before = t.blocks.slice(Math.max(0, bi - 4), bi).map((b) => LABEL[b.phase]);
+  return h('div', { class: 'pred' },
+    h('p', {}, h('b', {}, 'Antes de ver: como você faria esta parte?')),
+    h('p', { class: 'ctx' }, `Pedido: ${short(t.prompt ?? '(continuação)', 220)}`,
+      before.length ? ` · antes deste bloco: ${before.join(' → ')}` : ''),
+    answerBox(t.n, { block: bi }, 'previsao'),
+    h('button', { class: 'narrate', onclick: reveal }, 'revelar o bloco'));
 }
 
 function renderStep(st) {

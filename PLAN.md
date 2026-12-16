@@ -206,7 +206,14 @@ alternava entre elas e não narrava nada (agora fica na atual).
   própria fase, depois de testar os dois.
 - Botão "pausar narração" e limite de custo por dia.
 
-### Fase 5: fixação
+### Fase 5: fixação ✅
+
+Feito em 2026-12-16: responder a pergunta de cada cartão (o tutor compara com o
+trecho real: o que bate, o que falta, o que o agente fez, uma dica); modo previsão
+nos blocos de implementação (desligado por padrão); revisão em `/review` com SM-2
+(até 10 novos por dia, o trecho real da transcrição na frente do cartão); atlas em
+`/atlas` com cobertura de 51 conceitos comuns em 8 áreas e as lacunas. Só o tutor
+chama o modelo, e só com clique.
 - **Perguntas:** a do resumo do turno pode ser respondida, e a resposta é
   comparada com o que o agente fez.
 - **Modo previsão (opcional):** antes de um bloco de implementação, pergunta
