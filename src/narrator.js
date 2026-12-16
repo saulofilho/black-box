@@ -15,6 +15,9 @@ export const PROMPT_VERSION = 'n1';
 export const MODEL = process.env.BLACK_BOX_MODEL ?? 'claude-haiku-5-5';
 export const EFFORT = process.env.BLACK_BOX_EFFORT ?? 'medium';
 export const DAILY_USD = Number(process.env.BLACK_BOX_DAILY_USD ?? 1);
+// On the CLI engine nothing costs dollars, but every call counts against
+// the Claude plan's usage limits: this caps calls per day on any engine.
+export const DAILY_CALLS = Number(process.env.BLACK_BOX_DAILY_CALLS ?? 300);
 // 'cli': the Claude Code command line (`claude -p`), on your Claude plan.
 // 'api': the Anthropic SDK, billed per token to a Console account.
 export const ENGINE = process.env.BLACK_BOX_ENGINE ?? 'cli';
@@ -190,17 +193,20 @@ async function saveCard(sessionId, entry) {
 const spendFile = () => join(DATA_DIR, 'spend.json');
 const today = () => new Date().toISOString().slice(0, 10);
 
-export async function spentToday() {
+async function readSpend() {
   try {
     const s = JSON.parse(await readFile(spendFile(), 'utf8'));
-    return s.day === today() ? s.usd : 0;
-  } catch { return 0; }
+    return s.day === today() ? { usd: s.usd ?? 0, calls: s.calls ?? 0 } : { usd: 0, calls: 0 };
+  } catch { return { usd: 0, calls: 0 }; }
 }
 
+export async function spentToday() { return (await readSpend()).usd; }
+export async function callsToday() { return (await readSpend()).calls; }
+
 async function addSpend(usd) {
-  const usdNow = (await spentToday()) + usd;
+  const s = await readSpend();
   await mkdir(DATA_DIR, { recursive: true });
-  await writeFile(spendFile(), JSON.stringify({ day: today(), usd: usdNow }));
+  await writeFile(spendFile(), JSON.stringify({ day: today(), usd: s.usd + usd, calls: s.calls + 1 }));
 }
 
 /** Hash of a block, as the cache and the page know it. */
@@ -232,9 +238,13 @@ export async function runJob(sessionId, { payload, hash, meta }, opts) {
   if (hit) return { ...hit, cached: true };
 
   const limit = opts.dailyUsd ?? DAILY_USD;
-  const spent = await spentToday();
+  const { usd: spent, calls } = await readSpend();
   if (spent >= limit) {
     throw new NarratorError(`limite diário atingido: US$ ${spent.toFixed(4)} de US$ ${limit.toFixed(2)} (BLACK_BOX_DAILY_USD)`, 'budget');
+  }
+  const maxCalls = opts.dailyCalls ?? DAILY_CALLS;
+  if (calls >= maxCalls) {
+    throw new NarratorError(`limite diário atingido: ${calls} de ${maxCalls} chamadas (BLACK_BOX_DAILY_CALLS)`, 'budget');
   }
 
   const { card, usage } = await narratePayload(payload, { ...opts, model });

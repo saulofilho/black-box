@@ -1,0 +1,1 @@
+{ "name": "black-box-live", "version": "0.1.0", "description": "BLACK BOX live cards in a pane beside the chat (reads the local black-box serve --live)", "types": "./types/index.d.ts" }

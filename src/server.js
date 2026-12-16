@@ -11,6 +11,11 @@ import { findMoments } from './moments.js';
 import { checkGrounding } from './grounding.js';
 import { blockKey, DAILY_USD, ENGINE, loadCards, makeClient, MODEL, narrateBlock, NarratorError, spentToday } from './narrator.js';
 import { findSession, listSessions } from './sessions.js';
+import { parseSignal } from './hooks.js';
+import { LiveWorker } from './live.js';
+
+let live = null; // LiveWorker when serve() runs with live mode
+const streams = new Set();
 
 let client = null;
 async function getClient() {
@@ -81,9 +86,44 @@ async function sessionFile(id) {
   try { return await findSession(id); } catch (e) { throw Object.assign(e, { status: 404 }); }
 }
 
+async function handleLive(req, res, path) {
+  if (!live) return send(res, 404, { error: 'modo ao vivo desligado: rode black-box serve --live' });
+  if (req.method === 'GET' && path === '/api/live') return send(res, 200, await live.snapshot());
+  if (req.method === 'GET' && path === '/api/live/events') {
+    res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
+    res.write(`event: state\ndata: ${JSON.stringify(await live.snapshot())}\n\n`);
+    streams.add(res);
+    const ping = setInterval(() => res.write(': ping\n\n'), 25_000);
+    req.on('close', () => { clearInterval(ping); streams.delete(res); });
+    return;
+  }
+  if (req.method !== 'POST') return send(res, 405, { error: 'método não permitido' });
+  // Same guard as narrate: a page on another site cannot send this header
+  // without a preflight, which this server never answers.
+  if (req.headers['x-black-box'] !== '1') return send(res, 403, { error: 'cabeçalho ausente' });
+  if (path === '/api/live/signal') {
+    live.signal(parseSignal(await readJson(req, 2_000_000)));
+    return send(res, 200, { ok: true });
+  }
+  const body = await readJson(req);
+  if (path === '/api/live/pause') { await live.setPaused(body.paused); return send(res, 200, await live.snapshot()); }
+  if (path === '/api/live/follow') {
+    if (body.session != null && !ID.test(String(body.session))) return send(res, 400, { error: 'id inválido' });
+    await live.follow(body.session ?? null);
+    return send(res, 200, await live.snapshot());
+  }
+  return send(res, 404, { error: 'não encontrado' });
+}
+
+function broadcast(event, data) {
+  const msg = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+  for (const res of streams) res.write(msg);
+}
+
 export async function handle(req, res) {
   const url = new URL(req.url, 'http://localhost');
   const path = url.pathname;
+  if (path.startsWith('/api/live')) return handleLive(req, res, path);
   let m = path.match(/^\/api\/session\/([^/]+)\/(narrate|moment)$/);
   if (m && req.method === 'POST') {
     // A custom header makes browsers on other sites preflight the request,
@@ -134,14 +174,25 @@ export async function handle(req, res) {
     return send(res, 200, { ...slimStep(step, s.cwd), input: step.input, result: step.result, truncated: false });
   }
   if (path === '/' ) return staticFile(res, 'index.html');
+  if (path === '/live') return staticFile(res, 'live.html');
   if (/^\/s\/[0-9a-f-]+$/i.test(path)) return staticFile(res, 'session.html');
   if (path.startsWith('/web/')) return staticFile(res, path.slice(5));
   return send(res, 404, { error: 'não encontrado' });
 }
 
-export function serve(port = 9043, host = '127.0.0.1') {
+export async function serve(port = 9043, host = '127.0.0.1', opts = {}) {
   const server = createServer((req, res) => {
     handle(req, res).catch((err) => send(res, err.status ?? 500, { error: err.message }));
   });
-  return new Promise((resolve) => server.listen(port, host, () => resolve(server)));
+  await new Promise((resolve) => server.listen(port, host, resolve));
+  if (opts.live) {
+    live = new LiveWorker({ getSession, getClient }, opts.liveOptions);
+    live.on('state', (s) => broadcast('state', s));
+    live.on('card', (c) => broadcast('card', {
+      session: c.session, title: c.title, type: c.type, ti: c.ti, bi: c.bi, moment: c.moment, kind: c.kind,
+      phase: c.phase, label: c.label, at: c.at, card: c.entry.card, engine: c.entry.engine, model: c.entry.model,
+    }));
+    await live.start();
+  }
+  return server;
 }

@@ -12,7 +12,8 @@ const HELP = `black-box: abre a caixa-preta (black box) do agente
 uso:
   black-box sessions [--limit N] [--project nome]   lista sessões, mais novas primeiro
   black-box show <id|arquivo.jsonl> [opções]         linha do tempo de uma sessão
-  black-box serve [--port 9043]                      replay no navegador (só localhost)
+  black-box serve [--port 9043] [--live]             replay no navegador (só localhost); --live narra a sessão ativa
+  black-box hooks [--port 9043]                      mostra os hooks Stop/SubagentStop para o modo ao vivo
   black-box narrate <id> [--turn N] [--dry-run]      narra os blocos com Claude (custa)
 
 opções do show:
@@ -44,6 +45,7 @@ async function main(argv) {
       turn: { type: 'string' },
       json: { type: 'boolean' },
       port: { type: 'string' },
+      live: { type: 'boolean' },
       'dry-run': { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
     },
@@ -74,8 +76,15 @@ async function main(argv) {
   if (cmd === 'serve') {
     const { serve } = await import('../src/server.js');
     const port = Number(values.port ?? 9043);
-    await serve(port);
-    console.log(`black-box: http://localhost:${port}`);
+    await serve(port, '127.0.0.1', { live: Boolean(values.live) });
+    console.log(`black-box: http://localhost:${port}${values.live ? ' · ao vivo em /live' : ''}`);
+    return;
+  }
+
+  if (cmd === 'hooks') {
+    const { hooksSettings } = await import('../src/hooks.js');
+    console.log(JSON.stringify(hooksSettings(Number(values.port ?? 9043)), null, 2));
+    console.error('\nJunte o bloco "hooks" acima ao ~/.claude/settings.json. Os hooks só avisam o BLACK BOX; nada espera por ele.');
     return;
   }
 

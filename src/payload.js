@@ -139,7 +139,8 @@ export function blockPayload(session, ti, bi) {
     projeto: session.cwd ? session.cwd.split('/').filter(Boolean).pop() : null,
     pedido: cut(turn.prompt ?? '(continuação do turno anterior)', LIMITS.prompt),
     fase: LABEL[block.phase],
-    posicao: `bloco ${bi + 1} de ${turn.blocks.length} do turno`,
+    // no "of N": while a session is live, N grows and would change the hash
+    posicao: `bloco ${bi + 1} do turno`,
     fasesAntes: turn.blocks.slice(0, bi).map((b) => LABEL[b.phase]),
     agenteDisse: said,
     passos: block.steps.map((s) => stepView(s, session.cwd)),

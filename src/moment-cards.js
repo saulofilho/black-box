@@ -215,6 +215,16 @@ function shrink(p) {
   return p;
 }
 
+/**
+ * Last step index a moment's payload looks at (it shows a few steps after
+ * the moment). Until that step exists, or the turn ends, the payload can
+ * still change, so live mode waits for it.
+ */
+export function windowEnd(m) {
+  const last = m.steps.at(-1) ?? m.at;
+  return { debug: last + 1, decision: m.at + 9, delegate: last + 8, navigation: last + 6 }[m.kind] ?? last;
+}
+
 /** Moment, payload and hash for a moment id of a turn. */
 export function momentKey(session, ti, momentId, model = MODEL) {
   const m = findMoments(session.turns[ti]).find((x) => x.id === momentId);

@@ -5,7 +5,7 @@ the work the way an engineer would see it: which phase the agent was in, what
 it read before changing anything, where things broke and how they got fixed,
 and what it handed off to subagents.
 
-The full plan is in [PLAN.md](PLAN.md) (in Portuguese). **Status: phases 0 to 3
+The full plan is in [PLAN.md](PLAN.md) (in Portuguese). **Status: phases 0 to 4
 are done.** The narrator's evaluation (20 real blocks from 18 sessions
 across all six phases) passed: 0 grounding warnings and 20/20 cards approved
 on review. The parser, the timeline and the replay use no AI:
@@ -196,6 +196,64 @@ is underlined, with its definition on hover.
 way a page on another site cannot spend money on your behalf: the browser
 would send a preflight request, and the server never answers it.
 
+## Live mode (phase 4)
+
+```bash
+node bin/black-box.js serve --live
+```
+
+Open <http://localhost:9043/live>. The server follows the Claude Code
+session you are working in and narrates each block a few seconds after it
+closes. Debug cases, decisions and delegations are narrated the same way.
+Cards appear on the page as they arrive, through server-sent events.
+
+- **Only what is new.** When the worker starts following a session, it
+  narrates only blocks that close from then on, never the whole history.
+- **When a block counts as closed:** a later block exists, or the turn ended
+  (a later turn, a Stop hook, or the transcript quiet for a minute). It is
+  narrated after 5 more seconds. A moment also waits for the steps its card
+  shows after it.
+- **Which session:** the most recently written transcript, or the one a hook
+  names. With several sessions active at once, it stays on the current one
+  until that one has been quiet for 2 minutes. On the page you can pin a
+  session or go back to following the newest.
+- **Pause:** the button on the page (or in the pane) stops new calls, and the
+  choice is kept in `~/.black-box/live.json`. The worker also pauses itself
+  when a daily limit is reached or when `claude -p` is not signed in.
+- **Limits:** `BLACK_BOX_DAILY_CALLS` (default 300) caps calls per day on any
+  engine, because on the `cli` engine each call counts against your plan's
+  usage limits. On the `api` engine, `BLACK_BOX_DAILY_USD` still applies.
+  Narrations run with `--no-session-persistence`, so they never show up as
+  sessions themselves.
+
+**Hooks (optional):** `Stop` and `SubagentStop` hooks make the worker react
+at once instead of on its 2-second poll, and tell it which session you are
+in. They only notify it: the command reads the hook's JSON, posts it to
+`127.0.0.1` in the background and returns, so a slow or stopped BLACK BOX
+never delays Claude Code. `black-box hooks` prints the block to merge into
+`~/.claude/settings.json`:
+
+```bash
+node bin/black-box.js hooks
+```
+
+**Pane beside the chat:** the PLAN asked for both a pane (an app mod) and
+the local page, to be compared. Both read the same server, so they always
+agree.
+
+- **The page** (`/live`) works anywhere, with the full cards, links to the
+  replay and live updates.
+- **The pane** is the mod `black-box-live`. It polls `/api/live` every 3
+  seconds, shows the status, a pause button and the last 6 cards as
+  markdown, and opens with `/black-box`. Its source is in
+  `mod/black-box-live/`. It needs the app to load the mod,
+  and it draws only what the app's elements allow.
+
+**Decision:** the page is the main interface, and the pane is a companion
+for glancing at cards while you work. The reasons: the page needs nothing
+installed, shows the moment cards in full and links to the replay, while the
+pane cannot open the replay or render the cards' structure.
+
 ## How it works
 
 ```
@@ -255,6 +313,11 @@ npm test
 - `test/moments.test.js`: decision detection, the key moments found in
   the fixtures, moment payloads (size, no personal data, subagent reports),
   moment cards with their own schemas, and grounding across card kinds.
+- `test/live.test.js`: when a block or moment is ready (closed, settled,
+  new), the worker on fixtures (one call at a time, pause, pausing itself
+  without a login, staying on one session when several are active), stable
+  block keys while a turn grows, and the hook command run for real in `sh`
+  (the JSON arrives, and nothing waits when the server is down).
 - `test/fixtures.test.js`: three real sessions, cut and anonymized:
   `exploracao` (reads 9+ things before changing anything), `debug` (a GPU
   test fails and passes again) and `subagentes` (three Explore subagents in

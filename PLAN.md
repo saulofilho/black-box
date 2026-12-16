@@ -187,7 +187,17 @@ ao texto do agente. O relatório dos subagentes agora vem do `SubagentHandback`
 - **Resumo do turno:** "nesta tarefa: N conceitos, 1 debug, 1 decisão" e uma
   pergunta.
 
-### Fase 4: ao vivo
+### Fase 4: ao vivo ✅
+
+Feito em 2026-12-16: `black-box serve --live` segue a sessão ativa e narra cada
+bloco fechado ~5 s depois (e os casos de debug, decisões e delegações), só o que
+fecha depois que começou a seguir. Hooks `Stop`/`SubagentStop` opcionais
+(`black-box hooks`) só avisam, em segundo plano. Pausa persistente e limite de
+300 chamadas/dia. **Decisão de interface:** a página `/live` (SSE) é a principal;
+o painel `mod/black-box-live` (mod do app, `/black-box`) é o companheiro para
+olhar de relance. Achados no caminho: a chave do bloco incluía "de N" e mudava
+enquanto a sessão crescia (28 cartões migrados); com duas sessões ativas o worker
+alternava entre elas e não narrava nada (agora fica na atual).
 - Acompanha a sessão ativa (watch no JSONL mais recente) e narra blocos fechados
   com atraso de segundos.
 - Hooks `Stop` e `SubagentStop` só sinalizam o worker. Nada bloqueia a sessão.
