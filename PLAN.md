@@ -243,15 +243,20 @@ cartão e `black-box export`); GIFs do replay e da revisão no README.
 |---|---|
 | O formato do transcript muda | Parser tolerante, fixtures por versão, testes que falham alto quando um campo essencial some. |
 | O narrador inventa o "porquê" | Ele só recebe o bloco estruturado e o texto real do agente. A rubrica penaliza invenção. Quando não há evidência do motivo, ele diz que é uma hipótese. |
-| Ruído (cartão demais) | Narrar blocos, não passos. Deduplicar por conceito. Esconder conceitos já dominados. |
+| Ruído (cartão demais) | Narrar blocos, não passos. Deduplicar por conceito. Esconder conceitos já dominados: os que a revisão espaçou para 21 dias ou mais ficam recolhidos nos cartões e fora do glossário (feito). |
 | Custo | Haiku, cache por hash, limite diário, replay sob demanda. |
-| Privacidade | Local por padrão, filtro de segredos, fixtures anonimizadas, repositório privado até decidir. |
+| Privacidade | Local por padrão, filtro de segredos, fixtures anonimizadas. O repositório é público: só código, fixtures anonimizadas e dados de demonstração; nada de `~/.black-box` entra nele. |
 | Arquivos grandes (~1 GB) | Leitura em streaming e índice leve por sessão. |
 
-## Decisões abertas
+## Decisões tomadas
 
-- **Idioma:** sugestão de interface e narração em **PT-BR**, código e
-  identificadores em inglês. Os termos técnicos ficam no original com a
-  explicação em português ("guard clause: retornar cedo…").
-- **Repositório:** público ou privado.
-- **Painel:** mod do app ou página local (decidir na Fase 4).
+- **Idioma:** interface, cartões do narrador e este PLAN em **PT-BR**; código,
+  identificadores, README e site em inglês. Os termos técnicos ficam no original
+  com a explicação em português ("guard clause: retornar cedo…").
+- **Repositório:** público (github.com/saulofilho/black-box), com o site no
+  GitHub Pages a partir de `docs/`.
+- **Painel:** a página `/live` (SSE) é a interface principal do modo ao vivo; o
+  mod `black-box-live` é o painel ao lado do chat, para olhar de relance
+  (decidido na Fase 4).
+- **Motor do narrador:** `claude -p` no plano Claude é o padrão; a API (SDK,
+  cobrada no Console) fica como opção com `BLACK_BOX_ENGINE=api`.

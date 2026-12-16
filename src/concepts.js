@@ -199,6 +199,15 @@ export function coverage(keys) {
 const DAY = 86_400_000;
 export const NEW_PER_DAY = 10;
 
+// A concept counts as mastered once the review spaces it out this far:
+// after a few right answers in a row (1, 6, ~15, ~38 days with ease 2.5).
+export const MASTERED_DAYS = 21;
+
+/** Keys of the concepts you have mastered, from the deck. */
+export function masteredKeys(deck, days = MASTERED_DAYS) {
+  return Object.entries(deck?.cards ?? {}).filter(([, s]) => (s?.interval ?? 0) >= days).map(([k]) => k);
+}
+
 /**
  * One SM-2 step. quality 0–5 (here: 1 de novo, 3 difícil, 4 bom, 5 fácil).
  * @param {{ ease?: number, interval?: number, reps?: number, lapses?: number }} s

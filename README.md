@@ -329,6 +329,10 @@ ways to practice, all on the local server:
   where the concept appeared, read from the transcript: the request, the
   block's steps and what the agent wrote. At most 10 new cards a day.
   Keyboard: space shows the definition, 1–4 grades it.
+- **Mastered concepts fold away.** Once the review spaces a concept out to
+  21 days or more, the cards list it under *mostrar dominados* instead of
+  with the rest, the turn's glossary leaves it out, and the turn summary
+  just counts it. A miss brings it back.
 - **Atlas** (`/atlas`). Every concept, how often and in which sessions it
   appeared, with links to the cards. Above it, a list of 51 common concepts
   in 8 areas (testing, design, patterns, debugging, web, tools, performance,

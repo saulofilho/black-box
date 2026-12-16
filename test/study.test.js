@@ -160,3 +160,12 @@ test('resposta: comparada com o trecho real, redigida, em cache e guardada', asy
   await assert.rejects(answer(s, 0, { block: bi, answer: 'x', mode: 'pergunta', question: 'q' }, { client: fakeClient({ avaliacao: 'talvez' }) }), /avaliacao/);
   await assert.rejects(answer(s, 0, { moment: 'debug-9999', answer: 'x', mode: 'pergunta', question: 'q' }, { client }), /não encontrado/);
 });
+
+test('dominados: só os conceitos que a revisão espaçou para 21 dias ou mais', () => {
+  const deck = { cards: { assert: { interval: 38 }, fixture: { interval: 21 }, mock: { interval: 15 }, tdd: {} } };
+  assert.deepEqual(C.masteredKeys(deck).sort(), ['assert', 'fixture']);
+  assert.deepEqual(C.masteredKeys({}), []);
+  // a miss resets the interval, so the concept stops being mastered
+  const after = C.sm2({ ease: 2.5, interval: 38, reps: 4 }, 1);
+  assert.deepEqual(C.masteredKeys({ cards: { assert: after } }), []);
+});

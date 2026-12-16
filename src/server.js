@@ -16,7 +16,7 @@ import { findSession, listSessions } from './sessions.js';
 import { parseSignal } from './hooks.js';
 import { LiveWorker } from './live.js';
 import { answer, answersOf, MAX_ANSWER } from './answers.js';
-import { coverage, grade, groupConcepts, loadDeck, queue, readOccurrences, termKey } from './concepts.js';
+import { coverage, grade, groupConcepts, loadDeck, masteredKeys, queue, readOccurrences, termKey } from './concepts.js';
 import { projectName } from './render.js';
 
 let live = null; // LiveWorker when serve() runs with live mode
@@ -318,7 +318,7 @@ export async function handle(req, res) {
   m = path.match(/^\/api\/session\/([^/]+)\/cards$/);
   if (m) {
     const s = await getSession(await sessionFile(m[1]));
-    return send(res, 200, { model: MODEL, engine: ENGINE, dailyUsd: DAILY_USD, spentToday: await spentToday(), level: currentLevel(), cards: await sessionCards(s), answers: answersOf(await loadCards(s.id)) });
+    return send(res, 200, { model: MODEL, engine: ENGINE, dailyUsd: DAILY_USD, spentToday: await spentToday(), level: currentLevel(), mastered: masteredKeys(await loadDeck()), cards: await sessionCards(s), answers: answersOf(await loadCards(s.id)) });
   }
 
   if (path === '/api/sessions') {

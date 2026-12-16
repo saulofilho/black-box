@@ -438,3 +438,7 @@ button.narrate:disabled { opacity: .6; cursor: default; }
 .week-concepts li { padding: 3px 0; break-inside: avoid; }
 .study p.muted { color: var(--muted); }
 .card footer a { color: var(--explore); }
+details.mastered { margin: 6px 0 0; }
+details.mastered summary { font: 12px var(--mono); color: var(--muted); cursor: pointer; }
+details.mastered[open] summary { margin-bottom: 4px; }
+details.mastered .concepts { opacity: .75; }

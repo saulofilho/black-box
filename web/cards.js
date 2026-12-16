@@ -4,7 +4,7 @@
 
 import { h } from './lib/dom.js';
 
-const state = { sessionId: null, level: 'pleno', cards: {}, answers: {}, model: '', engine: 'cli', spentToday: 0, dailyUsd: 0, status: null };
+const state = { sessionId: null, level: 'pleno', mastered: [], cards: {}, answers: {}, model: '', engine: 'cli', spentToday: 0, dailyUsd: 0, status: null };
 
 export async function loadCards(sessionId) {
   state.sessionId = sessionId;
@@ -14,6 +14,25 @@ export async function loadCards(sessionId) {
     const data = await res.json();
     Object.assign(state, data);
   } catch { /* the page works without cards */ }
+}
+
+// ── mastered concepts (the review spaced them out to 21+ days) ──
+
+/** Same key as src/concepts.js termKey: no parentheticals, accents or case. */
+export function termKey(termo) {
+  return String(termo ?? '')
+    .replace(/\s*\([^)]*\)\s*/g, ' ')
+    .normalize('NFD').replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}+#./-]+/gu, ' ')
+    .trim();
+}
+
+let masteredSet = null;
+let masteredFrom = null;
+export function isMastered(termo) {
+  if (masteredFrom !== state.mastered) { masteredSet = new Set(state.mastered ?? []); masteredFrom = state.mastered; }
+  return masteredSet.has(termKey(termo));
 }
 
 /** Text with `code` spans rendered as <code>, everything else as text. */
@@ -130,9 +149,7 @@ export function renderCard(e) {
       h('dt', {}, 'Por quê ', h('span', { class: `src ${hyp ? 'hyp' : 'agent'}` }, hyp ? 'hipótese' : 'dito pelo agente')),
       h('dd', {}, rich(c.porque))),
     h('div', { class: 'q' }, h('b', {}, 'Pergunta'), ' ', rich(c.pergunta), answerBox(e.turn, { block: e.block })),
-    c.conceitos?.length
-      ? h('ul', { class: 'concepts' }, c.conceitos.map((k) => h('li', {}, h('b', {}, k.termo), ' ', rich(k.definicao))))
-      : null,
+    concepts(c.conceitos),
     e.grounding && !e.grounding.ok
       ? h('p', { class: 'warn' }, `⚠ O cartão cita o que não aparece no bloco: ${e.grounding.unsupported.join(', ')}`)
       : null,
@@ -258,10 +275,19 @@ export function levelSelect(onChange) {
   return h('label', { class: 'level-select' }, sel);
 }
 
+/** A card's concepts: the ones you still study, and the mastered ones folded away. */
 function concepts(list) {
-  return list?.length
-    ? h('ul', { class: 'concepts' }, list.map((k) => h('li', {}, h('b', {}, k.termo), ' ', rich(k.definicao))))
-    : null;
+  if (!list?.length) return null;
+  const item = (k) => h('li', {}, h('b', {}, k.termo), ' ', rich(k.definicao));
+  const fresh = list.filter((k) => !isMastered(k.termo));
+  const known = list.filter((k) => isMastered(k.termo));
+  return h('div', {},
+    fresh.length ? h('ul', { class: 'concepts' }, fresh.map(item)) : null,
+    known.length
+      ? h('details', { class: 'mastered' },
+        h('summary', { title: 'Conceitos que a revisão já espaçou para 21 dias ou mais' }, `mostrar ${plural(known.length, 'dominado', 'dominados')}`),
+        h('ul', { class: 'concepts' }, known.map(item)))
+      : null);
 }
 
 // ── turn summary and glossary ────────────────────────────────────────
@@ -276,13 +302,13 @@ function turnCards(t) {
   return out;
 }
 
-/** Glossary of a turn: each term once, with its definition and where it came from. */
-export function glossary(t) {
+/** Glossary of a turn: each term once, with its definition and where it came from. Mastered terms are left out. */
+export function glossary(t, { all = false } = {}) {
   const terms = new Map();
   for (const { e, anchor } of turnCards(t)) {
     for (const k of e.card.conceitos ?? []) {
       const key = k.termo.trim().toLowerCase();
-      if (!terms.has(key)) terms.set(key, { ...k, anchor });
+      if (!terms.has(key) && (all || !isMastered(k.termo))) terms.set(key, { ...k, anchor });
     }
   }
   return [...terms.values()].sort((a, b) => a.termo.localeCompare(b.termo, 'pt'));
@@ -315,10 +341,12 @@ function fillSummary(t, el) {
   const ms = t.moments ?? [];
   const count = (k) => ms.filter((m) => m.kind === k).length;
   const gl = glossary(t);
+  const known = glossary(t, { all: true }).length - gl.length;
   const cards = turnCards(t);
   const best = cards.filter((c) => c.kind).sort((a, b) => PRIORITY.indexOf(a.kind) - PRIORITY.indexOf(b.kind))[0] ?? cards[0];
   const parts = [
     gl.length ? plural(gl.length, 'conceito', 'conceitos') : null,
+    known ? plural(known, 'dominado', 'dominados') : null,
     count('debug') ? plural(count('debug'), 'caso de debug', 'casos de debug') : null,
     count('decision') ? plural(count('decision'), 'decisão', 'decisões') : null,
     count('delegate') ? plural(count('delegate'), 'delegação', 'delegações') : null,
