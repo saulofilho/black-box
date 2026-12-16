@@ -184,7 +184,14 @@ export async function serve(port = 9043, host = '127.0.0.1', opts = {}) {
   const server = createServer((req, res) => {
     handle(req, res).catch((err) => send(res, err.status ?? 500, { error: err.message }));
   });
-  await new Promise((resolve) => server.listen(port, host, resolve));
+  await new Promise((resolve, reject) => {
+    server.once('error', (err) => {
+      if (err.code !== 'EADDRINUSE') return reject(err);
+      reject(Object.assign(new Error(`a porta ${port} já está em uso (o BLACK BOX já está rodando?). `
+        + `Abra http://localhost:${port}${opts.live ? '/live' : ''} ou use outra porta: --port ${port + 1}`), { code: 'EADDRINUSE' }));
+    });
+    server.listen(port, host, resolve);
+  });
   if (opts.live) {
     live = new LiveWorker({ getSession, getClient }, opts.liveOptions);
     live.on('state', (s) => broadcast('state', s));
